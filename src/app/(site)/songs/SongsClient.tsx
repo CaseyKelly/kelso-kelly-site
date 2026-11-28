@@ -78,8 +78,11 @@ export function requestHref(song: Song): string {
 
 function CategoryTag({ category }: { category: SongCategory }): React.JSX.Element {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 italic', CATEGORY_STYLES[category].text)}>
-      <span aria-hidden className={cn('h-1.5 w-1.5 rounded-full', CATEGORY_STYLES[category].dot)} />
+    <span className={cn('whitespace-nowrap italic', CATEGORY_STYLES[category].text)}>
+      <span
+        aria-hidden
+        className={cn('mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle', CATEGORY_STYLES[category].dot)}
+      />
       {category}
     </span>
   );

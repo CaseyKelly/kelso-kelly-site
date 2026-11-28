@@ -5,7 +5,7 @@ import SongsClient from './SongsClient';
 export const metadata: Metadata = {
   title: 'Song List',
   description:
-    "Browse Kelso Kelly's repertoire — pop, R&B, country, rock, and classic standards performed live across Northern Colorado.",
+    'Kelso Kelly Solo / Cattywampus Duo song list — the three sets plus the full repertoire by decade and category: country, R&B / soul, soft rock, pop, rock, yacht rock, and folk rock.',
   alternates: { canonical: '/songs' },
 };
 

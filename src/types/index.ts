@@ -30,11 +30,22 @@ export interface Video {
   description?: string;
 }
 
+export type SongDecade = '1960s' | '1970s' | '1980s' | '1990s' | '2000s' | '2010s' | '2020s' | 'Traditional';
+
+export type SongCategory =
+  'Country' | 'R&B / Soul' | 'Soft Rock' | 'Pop' | 'Rock' | 'Yacht Rock' | 'Folk Rock' | "Children's";
+
 export interface Song {
-  id: string;
+  /** Song number from the performance list; also the stable id. */
+  number: number;
   title: string;
   artist: string;
-  genre: 'pop' | 'rnb' | 'country' | 'rock' | 'classic' | 'other';
+  /** Decade of the reference recording's first release. */
+  decade: SongDecade;
+  /** One broad listening category per song. */
+  category: SongCategory;
+  /** Which of the three sets the song is played in, if any. */
+  set?: 1 | 2 | 3;
 }
 
 export interface SiteConfig {

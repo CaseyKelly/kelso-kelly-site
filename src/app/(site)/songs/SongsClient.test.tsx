@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Song } from '@/types';
-import SongsClient from './SongsClient';
+import SongsClient, { requestHref } from './SongsClient';
 
 const songs: Song[] = [
   {
@@ -41,6 +41,37 @@ describe('SongsClient', () => {
     expect(within(set1).getByText('1970s')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: /set 3/i })).getByText('Hey Mercedes')).toBeInTheDocument();
     expect(screen.queryByText('Jolene')).not.toBeInTheDocument();
+  });
+
+  it('does not show performance-list numbers', () => {
+    render(<SongsClient songs={songs} />);
+    const set1 = screen.getByRole('region', { name: /set 1/i });
+    expect(within(set1).queryByText('1')).not.toBeInTheDocument();
+  });
+
+  it('spotlights a category across the sets', async () => {
+    render(<SongsClient songs={songs} />);
+    const spotlight = screen.getByRole('group', { name: /spotlight a category/i });
+    await userEvent.click(within(spotlight).getByRole('button', { name: 'Country' }));
+
+    expect(within(spotlight).getByRole('button', { name: 'Country' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Hey Mercedes').closest('li')).not.toHaveClass('opacity-25');
+    expect(screen.getByText('Walking in Memphis').closest('li')).toHaveClass('opacity-25');
+    expect(within(screen.getByRole('region', { name: /set 3/i })).getByText('1 of 1 songs')).toBeInTheDocument();
+  });
+
+  it('spins the jukebox to a random song with a request link', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    render(<SongsClient songs={songs} />);
+    await userEvent.click(screen.getAllByRole('button', { name: /spin the jukebox/i })[0]);
+
+    const jukebox = screen.getByRole('region', { name: /spin the jukebox/i });
+    expect(within(jukebox).getByText('Give Me Just A Little More Time')).toBeInTheDocument();
+    expect(within(jukebox).getByRole('link', { name: /request this song/i })).toHaveAttribute(
+      'href',
+      requestHref(songs[0])
+    );
+    vi.restoreAllMocks();
   });
 
   it('summarizes the repertoire by decade and category', () => {
@@ -85,7 +116,7 @@ describe('SongsClient', () => {
     expect(screen.getByText('Showing 1 of 5 songs')).toBeInTheDocument();
     expect(screen.getByText('Jolene')).toBeInTheDocument();
 
-    await userEvent.click(within(decades).getByRole('button', { name: 'All' }));
+    await userEvent.click(within(decades).getByRole('button', { name: 'Show all decades' }));
     expect(screen.getByText('Showing 2 of 5 songs')).toBeInTheDocument();
   });
 

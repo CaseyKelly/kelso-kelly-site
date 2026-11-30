@@ -6,8 +6,14 @@ import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/Card';
 import { ParallaxHeroImage } from '@/components/ui/ParallaxHeroImage';
 import { JsonLd } from '@/components/JsonLd';
+import { EventActions } from '@/components/EventActions';
+import { NextShowCountdown } from '@/components/NextShowCountdown';
+import { Equalizer } from '@/components/ui/Equalizer';
+import { Reveal } from '@/components/ui/Reveal';
+import { SoundwaveDivider } from '@/components/ui/SoundwaveDivider';
 import { siteConfig } from '@/data/site-config';
 import { getUpcomingEvents, getVideos, DbEvent, DbVideo } from '@/lib/db';
+import { toCountdownShow } from '@/lib/next-show';
 
 export const revalidate = 60;
 
@@ -60,6 +66,8 @@ export default async function HomePage() {
     console.warn('Unable to fetch videos:', error);
   }
   const displayEvents = upcomingEvents.slice(0, 3);
+  // A few, so the countdown can roll on to the next show once one finishes.
+  const countdownShows = upcomingEvents.slice(0, 5).map(toCountdownShow);
   const featuredVideo = videos.length > 0 ? videos[0] : null;
 
   const personSchema = {
@@ -151,6 +159,12 @@ export default async function HomePage() {
                 See Schedule <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
+
+            {countdownShows.length > 0 && (
+              <div className="animate-fade-in animation-delay-300 mt-8">
+                <NextShowCountdown shows={countdownShows} />
+              </div>
+            )}
           </div>
         </div>
 
@@ -161,12 +175,13 @@ export default async function HomePage() {
       {featuredVideo && (
         <section className="py-24 bg-[#070504]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
+            <Reveal className="text-center mb-12">
+              <Equalizer className="mb-4 h-5" bars={5} />
               <h2 className="font-display text-3xl md:text-4xl font-bold text-white mb-4">Watch Kelso Perform</h2>
               <p className="text-zinc-400 text-lg">Experience the energy and artistry of a live performance</p>
-            </div>
+            </Reveal>
 
-            <div className="max-w-5xl mx-auto">
+            <Reveal className="max-w-5xl mx-auto" delay={100}>
               <div className="relative aspect-video overflow-hidden bg-zinc-900 shadow-2xl shadow-black/60">
                 {(() => {
                   const youtubeId = getYouTubeId(featuredVideo.youtube_url);
@@ -196,67 +211,74 @@ export default async function HomePage() {
                   </Button>
                 </Link>
               </div>
-            </div>
+            </Reveal>
           </div>
         </section>
       )}
 
+      <SoundwaveDivider className="bg-[#070504] pb-2" />
+
       {/* Upcoming Shows */}
       <section className="py-24 bg-[#0a0704]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
+          <Reveal className="text-center mb-16">
             <h2 className="font-display text-3xl md:text-4xl font-bold text-white mb-4">Upcoming Shows</h2>
             <p className="text-zinc-400 text-lg">Catch Kelso live at these upcoming performances</p>
-          </div>
+          </Reveal>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {displayEvents.map((event: DbEvent) => {
+            {displayEvents.map((event: DbEvent, index: number) => {
               const { month, day } = parseEventDate(event.date);
               return (
-                <Card key={event.id} hover>
-                  <CardContent className="p-0 flex overflow-hidden">
-                    <div className="bg-amber-500/10 border-r border-amber-500/15 px-4 py-5 flex flex-col items-center justify-center min-w-[64px] shrink-0">
-                      <span className="text-[10px] font-semibold tracking-widest uppercase text-amber-500 mb-1">
-                        {month}
-                      </span>
-                      <span className="font-display text-3xl font-black text-white leading-none">{day}</span>
-                    </div>
-                    <div className="p-5">
-                      <h3 className="text-base font-semibold text-white mb-2 leading-snug">{event.title}</h3>
-                      {event.venue && (
-                        <div className="flex items-start gap-1.5 text-zinc-400 mb-2">
-                          <MapPin className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-amber-500/70" />
-                          <span className="text-sm">{event.venue}</span>
-                        </div>
-                      )}
-                      {event.time && event.time.toLowerCase() !== 'all day' && (
-                        <span className="inline-block text-[11px] font-medium tracking-wide text-amber-500 bg-amber-500/10 rounded px-2 py-0.5">
-                          {event.time}
+                <Reveal key={event.id} delay={index * 120}>
+                  <Card hover className="h-full">
+                    <CardContent className="p-0 flex overflow-hidden">
+                      <div className="bg-amber-500/10 border-r border-amber-500/15 px-4 py-5 flex flex-col items-center justify-center min-w-[64px] shrink-0">
+                        <span className="text-[10px] font-semibold tracking-widest uppercase text-amber-500 mb-1">
+                          {month}
                         </span>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
+                        <span className="font-display text-3xl font-black text-white leading-none">{day}</span>
+                      </div>
+                      <div className="p-5 min-w-0 flex-1">
+                        <h3 className="text-base font-semibold text-white mb-2 leading-snug">{event.title}</h3>
+                        {event.venue && (
+                          <div className="flex items-start gap-1.5 text-zinc-400 mb-2">
+                            <MapPin className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-amber-500/70" />
+                            <span className="text-sm">{event.venue}</span>
+                          </div>
+                        )}
+                        {event.time && event.time.toLowerCase() !== 'all day' && (
+                          <span className="inline-block text-[11px] font-medium tracking-wide text-amber-500 bg-amber-500/10 rounded px-2 py-0.5">
+                            {event.time}
+                          </span>
+                        )}
+                        <EventActions event={event} className="mt-3" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Reveal>
               );
             })}
           </div>
 
-          <div className="text-center mt-12">
+          <Reveal className="text-center mt-12">
             <Link href="/schedule">
               <Button variant="secondary" className="gap-2">
                 View All Shows
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
-          </div>
+          </Reveal>
         </div>
       </section>
 
+      <SoundwaveDivider className="bg-[#0a0704] pb-2" seed={23} />
+
       {/* Bio Teaser */}
-      <section className="py-24 bg-[#100c07]/60">
+      <section className="py-24 bg-[#100c07]/60 overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid md:grid-cols-2 gap-12 items-center">
-            <div>
+            <Reveal>
               <h2 className="font-display text-3xl md:text-4xl font-bold text-white mb-8">
                 Experience Live Music at Its Best
               </h2>
@@ -273,10 +295,15 @@ export default async function HomePage() {
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-            </div>
+            </Reveal>
 
-            <div className="relative">
-              <div className="aspect-square rounded-2xl overflow-hidden bg-zinc-800">
+            <Reveal className="relative mt-12 md:mt-0" delay={150}>
+              {/* Record sliding up out of its sleeve */}
+              <div
+                aria-hidden="true"
+                className="vinyl absolute top-0 left-1/2 aspect-square w-[72%] -translate-x-1/2 -translate-y-[22%] rounded-full"
+              />
+              <div className="relative aspect-square rounded-2xl overflow-hidden bg-zinc-800 shadow-2xl shadow-black/60">
                 <Image
                   src="/images/performance-optimized.webp"
                   alt="Kelso Kelly performing live with acoustic guitar"
@@ -286,14 +313,15 @@ export default async function HomePage() {
                 />
               </div>
               <div className="absolute -bottom-4 -right-4 w-32 h-32 bg-amber-500/20 rounded-full blur-3xl" />
-            </div>
+            </Reveal>
           </div>
         </div>
       </section>
 
       {/* CTA Section */}
       <section className="py-24 bg-[#0a0704]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <Reveal className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <Equalizer className="mb-6 h-6" bars={6} />
           <h2 className="font-display text-3xl md:text-5xl font-bold italic text-white mb-6">
             Let&apos;s make your event memorable.
           </h2>
@@ -313,7 +341,7 @@ export default async function HomePage() {
               {siteConfig.email}
             </a>
           </p>
-        </div>
+        </Reveal>
       </section>
     </div>
   );

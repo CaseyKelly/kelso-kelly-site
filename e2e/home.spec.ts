@@ -12,11 +12,32 @@ test.describe('Home page', () => {
 
     // Upcoming shows section, seeded events
     await expect(page.getByRole('heading', { name: 'Upcoming Shows' })).toBeVisible();
-    await expect(page.getByText('Live at The Whiskey Barrel')).toBeVisible();
-    await expect(page.getByText('Summer Concert Series')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Live at The Whiskey Barrel' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Summer Concert Series' })).toBeVisible();
 
     // Past event should not appear on the home page
     await expect(page.getByText('New Year Show')).toHaveCount(0);
+  });
+
+  test('counts down to the next show and offers calendar and directions links', async ({ page }) => {
+    await page.goto('/');
+
+    const countdown = page.getByRole('link', { name: /Next show in .*Live at The Whiskey Barrel/ });
+    await expect(countdown).toBeVisible();
+    await expect(countdown).toHaveAttribute('href', /^\/schedule#show-\d+$/);
+    // The seconds tick
+    const before = await countdown.textContent();
+    await expect.poll(() => countdown.textContent(), { timeout: 3000 }).not.toBe(before);
+
+    await page.getByText('Add to calendar').first().click();
+    await expect(page.getByRole('link', { name: 'Google Calendar' }).first()).toHaveAttribute(
+      'href',
+      /calendar\.google\.com\/calendar\/render/
+    );
+    await expect(page.getByRole('link', { name: 'Directions' }).first()).toHaveAttribute(
+      'href',
+      /google\.com\/maps\/dir/
+    );
   });
 
   test('links to the schedule and contact pages', async ({ page }) => {

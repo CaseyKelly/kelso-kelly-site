@@ -115,8 +115,9 @@ export async function syncCalendarEvents(force = false): Promise<SyncResult> {
     }
     console.log(`Calendar sync complete - ${summary}`);
 
-    // Revalidate the schedule page
+    // Revalidate the pages that show events
     revalidatePath('/schedule');
+    revalidatePath('/');
 
     await logSync({
       sync_type: 'calendar',

@@ -109,6 +109,11 @@ export async function getPastEvents(limit = 5) {
   return result as DbEvent[];
 }
 
+export async function getEventById(id: number): Promise<DbEvent | null> {
+  const result = await sql`SELECT * FROM events WHERE id = ${id}`;
+  return (result[0] as DbEvent | undefined) ?? null;
+}
+
 export async function getPhotos(category?: DbPhoto['category']) {
   if (category) {
     const result = await sql`

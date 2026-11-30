@@ -16,7 +16,9 @@ import {
   upsertWebhookChannel,
   isKnownWebhookChannel,
   incrementContactRateLimit,
+  getEventById,
 } from './db';
+import { toDateKey } from './event-links';
 
 const TABLES = ['events', 'photos', 'videos', 'sync_log', 'webhook_channels', 'youtube_uploads', 'contact_rate_limits'];
 
@@ -306,5 +308,22 @@ describe('incrementContactRateLimit', () => {
   it('counts concurrent requests atomically', async () => {
     const results = await Promise.all(Array.from({ length: 10 }, () => incrementContactRateLimit('203.0.113.3', 3600)));
     expect(results.map((r) => r.count).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+});
+
+describe('getEventById', () => {
+  it('returns the event, or null for an unknown id', async () => {
+    const { event } = await upsertEvent({
+      google_event_id: 'evt-by-id',
+      title: 'Live at The Aggie',
+      date: '2026-08-15',
+      time: '7:00 PM',
+    });
+
+    const found = await getEventById(event.id);
+    expect(found).toMatchObject({ id: event.id, title: 'Live at The Aggie', time: '7:00 PM' });
+    // Whatever type the driver hands back for a DATE, it maps to the right calendar day.
+    expect(toDateKey(found!.date)).toBe('2026-08-15');
+    expect(await getEventById(event.id + 1000)).toBeNull();
   });
 });

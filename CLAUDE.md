@@ -114,6 +114,7 @@ src/app/api/
   webhook-drive/route.ts     # Google Drive webhook receiver (photos folder)
   webhook-drive-videos/route.ts # Google Drive webhook receiver (videos folder) - triggers GitHub Actions, doesn't sync in-request
   contact/route.ts           # Contact form submission handler
+  events/[id]/ics/route.ts   # Public .ics download for one show ("Add to calendar")
   cron/renew-webhooks/       # Daily webhook renewal, duplicate cleanup, sync_log cleanup (Vercel cron)
   cron/renew-drive-webhooks/ # 12-hourly Drive webhook renewal + self-healing (Vercel cron)
   webhooks/setup/            # Initial webhook setup endpoint
@@ -263,6 +264,9 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 - `src/lib/google-sheets.ts` - Google Sheets API integration
 - `src/lib/image-optimizer.ts` - Sharp-based image optimization
 - `src/lib/webhooks.ts` - Google webhook setup and renewal
+- `src/lib/event-links.ts` - Show start times in America/Denver, Google Calendar / .ics / directions links
+- `src/lib/next-show.ts` - Countdown logic behind the home page's next-show badge (`src/components/NextShowCountdown.tsx`)
+- `src/components/ui/Reveal.tsx` - Scroll-in reveal; only hides content that starts below the fold, after hydration, and skips reduced motion
 - `src/lib/github-actions.ts` - Triggers the YouTube sync GitHub Actions workflow via `workflow_dispatch`
 - `src/instrumentation.ts` / `src/instrumentation-client.ts` / `sentry.server.config.ts` / `sentry.edge.config.ts` - Sentry error monitoring init for server, edge, and browser runtimes
 - `src/app/global-error.tsx` - Catches React rendering errors in the root layout and reports them to Sentry

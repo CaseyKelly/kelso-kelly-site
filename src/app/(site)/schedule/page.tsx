@@ -4,6 +4,8 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { JsonLd } from '@/components/JsonLd';
+import { EventActions } from '@/components/EventActions';
+import { Reveal } from '@/components/ui/Reveal';
 import { getUpcomingEvents, getPastEvents, DbEvent } from '@/lib/db';
 import { formatDate } from '@/lib/utils';
 
@@ -64,6 +66,8 @@ function EventCard({ event, isPast = false }: { event: DbEvent; isPast?: boolean
             )}
             {event.description && <p className="text-zinc-500 text-sm">{event.description}</p>}
           </div>
+
+          {!isPast && <EventActions event={event} className="mt-3" />}
 
           {event.ticket_url && !isPast && (
             <div className="mt-3">
@@ -139,8 +143,12 @@ export default async function SchedulePage() {
 
         {upcomingEvents.length > 0 ? (
           <div className="space-y-4">
-            {upcomingEvents.map((event: DbEvent) => (
-              <EventCard key={event.id} event={event} />
+            {upcomingEvents.map((event: DbEvent, index: number) => (
+              <Reveal key={event.id} delay={Math.min(index, 4) * 80}>
+                <div id={`show-${event.id}`} className="scroll-mt-24">
+                  <EventCard event={event} />
+                </div>
+              </Reveal>
             ))}
           </div>
         ) : (
@@ -156,7 +164,9 @@ export default async function SchedulePage() {
             <h2 className="font-display text-2xl font-bold text-white mb-8">Past Shows</h2>
             <div className="space-y-4">
               {pastEvents.map((event: DbEvent) => (
-                <EventCard key={event.id} event={event} isPast />
+                <Reveal key={event.id}>
+                  <EventCard event={event} isPast />
+                </Reveal>
               ))}
             </div>
           </div>

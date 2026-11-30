@@ -11,7 +11,7 @@ import { venueLocationQuery, type LatLng, type VenueMapEvent } from './venue-map
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const USER_AGENT = 'KelsoKellyMusicSite/1.0 (+https://www.kelsokellymusic.com)';
 
-/** Cap per sync so a calendar sync never spends more than a few seconds geocoding. */
+/** Cap per sync (up to 3 lookups each) so a calendar sync spends at most ~16 s geocoding. */
 export const MAX_GEOCODES_PER_SYNC = 5;
 const REQUEST_SPACING_MS = 1100;
 /** How long before an address the geocoder couldn't find is tried again. */
@@ -34,6 +34,47 @@ export async function geocodeQuery(query: string, fetchImpl: FetchLike = fetch):
   const lat = Number(results[0]?.lat);
   const lng = Number(results[0]?.lon);
   return Number.isFinite(lat) && Number.isFinite(lng) && results[0] ? { lat, lng } : null;
+}
+
+/**
+ * Lookups to try for one location, most precise first. Calendar locations
+ * often lead with the venue name ("Tesoro by Sweet Heart Wine, 253 Linden
+ * St, Fort Collins, CO 80524, USA"), which Nominatim can't match, so also try
+ * the address from the street number on, and finally just the town, which
+ * is close enough for a regional map.
+ */
+export function geocodeCandidates(query: string): string[] {
+  const parts = query
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length > 1 && /^(usa|united states)$/i.test(parts.at(-1)!)) parts.pop();
+
+  const candidates = [query];
+  const streetIndex = parts.findIndex((p) => /^\d/.test(p));
+  if (streetIndex >= 0) {
+    candidates.push(parts.slice(streetIndex).join(', '));
+    // Town and state, e.g. "Loveland, CO 80537"
+    if (parts.length - streetIndex >= 3) candidates.push(parts.slice(streetIndex + 1).join(', '));
+  }
+  return [...new Set(candidates)];
+}
+
+/**
+ * Tries each candidate lookup until one matches. `beforeRequest` runs before
+ * every request so the caller can keep to Nominatim's rate limit.
+ */
+export async function geocodeLocation(
+  query: string,
+  beforeRequest: () => Promise<void>,
+  fetchImpl?: FetchLike
+): Promise<LatLng | null> {
+  for (const candidate of geocodeCandidates(query)) {
+    await beforeRequest();
+    const location = await geocodeQuery(candidate, fetchImpl);
+    if (location) return location;
+  }
+  return null;
 }
 
 /** Found locations keyed by query, for buildVenueMap(). */
@@ -83,10 +124,14 @@ export async function geocodeNewVenues(
   const batch = pending.slice(0, MAX_GEOCODES_PER_SYNC);
   summary.remaining = pending.length - batch.length;
 
-  for (const [i, query] of batch.entries()) {
-    if (i > 0) await sleep(REQUEST_SPACING_MS);
+  let requests = 0;
+  const beforeRequest = async (): Promise<void> => {
+    if (requests++ > 0) await sleep(REQUEST_SPACING_MS);
+  };
+
+  for (const query of batch) {
     try {
-      const location = await geocodeQuery(query, options.fetchImpl);
+      const location = await geocodeLocation(query, beforeRequest, options.fetchImpl);
       await upsertVenueLocation({ query, lat: location?.lat ?? null, lng: location?.lng ?? null });
       if (location) summary.geocoded++;
       else summary.notFound++;

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+  geocodeCandidates,
   geocodeNewVenues,
   geocodeQuery,
   locationsByQuery,
@@ -57,6 +58,28 @@ describe('geocodeQuery', () => {
   });
 });
 
+describe('geocodeCandidates', () => {
+  it('falls back from a venue-prefixed address to the street address, then the town', () => {
+    expect(geocodeCandidates('Tesoro by Sweet Heart Wine, 253 Linden St, Fort Collins, CO 80524, USA')).toEqual([
+      'Tesoro by Sweet Heart Wine, 253 Linden St, Fort Collins, CO 80524, USA',
+      '253 Linden St, Fort Collins, CO 80524',
+      'Fort Collins, CO 80524',
+    ]);
+  });
+
+  it('skips duplicate candidates for a plain street address', () => {
+    expect(geocodeCandidates('5500 W US-34, Loveland, CO 80537')).toEqual([
+      '5500 W US-34, Loveland, CO 80537',
+      'Loveland, CO 80537',
+    ]);
+  });
+
+  it('only tries the query itself when there is no street number', () => {
+    expect(geocodeCandidates('Old Town Square, Colorado')).toEqual(['Old Town Square, Colorado']);
+    expect(geocodeCandidates('123 Main St')).toEqual(['123 Main St']);
+  });
+});
+
 describe('locationsByQuery', () => {
   it('keeps only rows with coordinates', () => {
     const map = locationsByQuery([row('a', 40), row('b', null)]);
@@ -75,6 +98,7 @@ describe('queriesToGeocode', () => {
 
 describe('geocodeNewVenues', () => {
   const noSleep = vi.fn().mockResolvedValue(undefined);
+  beforeEach(() => noSleep.mockClear());
 
   it('stores found and not-found results, and leaves failures for next time', async () => {
     const fetchImpl = vi
@@ -91,6 +115,21 @@ describe('geocodeNewVenues', () => {
     expect(mockedUpsert).toHaveBeenCalledTimes(2);
     // Spaced out between requests, not before the first.
     expect(noSleep).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries the fallback lookups in turn, spacing every request, and caches under the original query', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse([]))
+      .mockResolvedValueOnce(jsonResponse([{ lat: '40.5887', lon: '-105.0746' }]));
+    const query = 'Tesoro, 253 Linden St, Fort Collins, CO 80524, USA';
+
+    const summary = await geocodeNewVenues([event(query)], { fetchImpl, sleep: noSleep });
+
+    expect(summary).toMatchObject({ geocoded: 1, notFound: 0 });
+    expect(new URL(fetchImpl.mock.calls[1][0]).searchParams.get('q')).toBe('253 Linden St, Fort Collins, CO 80524');
+    expect(noSleep).toHaveBeenCalledTimes(1);
+    expect(mockedUpsert).toHaveBeenCalledWith({ query, lat: 40.5887, lng: -105.0746 });
   });
 
   it('geocodes at most MAX_GEOCODES_PER_SYNC per run', async () => {

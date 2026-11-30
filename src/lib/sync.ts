@@ -18,6 +18,7 @@ import {
 import { put, del } from '@vercel/blob';
 import { revalidatePath } from 'next/cache';
 import { shouldSync } from './sync-throttle';
+import { geocodeNewVenues } from './venue-geocoding';
 
 export interface SyncResult {
   success: boolean;
@@ -115,8 +116,20 @@ export async function syncCalendarEvents(force = false): Promise<SyncResult> {
     }
     console.log(`Calendar sync complete - ${summary}`);
 
-    // Revalidate the schedule page
+    // Place new venues on the /schedule map. Best effort: never fails the sync.
+    const geocoding = await geocodeNewVenues(
+      calendarEvents.map((e) => ({ title: e.title, date: e.date, venue: e.venue ?? null, address: e.address ?? null }))
+    );
+    if (geocoding.geocoded + geocoding.notFound + geocoding.failed > 0) {
+      console.log(
+        `Venue geocoding - Found: ${geocoding.geocoded}, Not found: ${geocoding.notFound}, ` +
+          `Failed: ${geocoding.failed}, Left for next sync: ${geocoding.remaining}`
+      );
+    }
+
+    // Revalidate the pages that show events
     revalidatePath('/schedule');
+    revalidatePath('/');
 
     await logSync({
       sync_type: 'calendar',
@@ -133,6 +146,7 @@ export async function syncCalendarEvents(force = false): Promise<SyncResult> {
         updated: updatedCount,
         unchanged: unchangedCount,
         deleted: deletedCount,
+        geocoding,
       },
     };
   } catch (error) {

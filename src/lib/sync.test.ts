@@ -19,6 +19,7 @@ import {
 } from './db';
 import { put, del } from '@vercel/blob';
 import { shouldSync } from './sync-throttle';
+import { geocodeNewVenues } from './venue-geocoding';
 
 vi.mock('./google-calendar', () => ({
   fetchAllCalendarEvents: vi.fn(),
@@ -67,6 +68,9 @@ vi.mock('next/cache', () => ({
 }));
 vi.mock('./sync-throttle', () => ({
   shouldSync: vi.fn(),
+}));
+vi.mock('./venue-geocoding', () => ({
+  geocodeNewVenues: vi.fn().mockResolvedValue({ geocoded: 0, notFound: 0, failed: 0, remaining: 0 }),
 }));
 
 const mocked = {
@@ -152,6 +156,20 @@ describe('syncCalendarEvents', () => {
 
     expect(result.success).toBe(true);
     expect(result.details).toMatchObject({ created: 1, updated: 1, unchanged: 1, deleted: 0 });
+  });
+
+  it('geocodes the synced events for the venue map and reports the result', async () => {
+    mocked.fetchAllCalendarEvents.mockResolvedValue([makeEvent('created-1')]);
+    mocked.getEventIds.mockResolvedValue(new Set());
+    mocked.upsertEvent.mockResolvedValueOnce({ action: 'created', event: {} as never });
+    vi.mocked(geocodeNewVenues).mockResolvedValueOnce({ geocoded: 1, notFound: 0, failed: 0, remaining: 2 });
+
+    const result = await syncCalendarEvents();
+
+    expect(geocodeNewVenues).toHaveBeenCalledWith([
+      expect.objectContaining({ title: makeEvent('created-1').title, date: makeEvent('created-1').date }),
+    ]);
+    expect(result.details).toMatchObject({ geocoding: { geocoded: 1, remaining: 2 } });
   });
 
   it('deletes events missing from the calendar when below the safety threshold', async () => {

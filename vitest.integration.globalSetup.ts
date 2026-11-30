@@ -20,6 +20,7 @@ const APP_TABLES = [
   'webhook_channels',
   'youtube_uploads',
   'contact_rate_limits',
+  'venue_locations',
 ];
 
 export default async function setup() {

@@ -4,7 +4,13 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { JsonLd } from '@/components/JsonLd';
-import { getUpcomingEvents, getPastEvents, DbEvent } from '@/lib/db';
+import { EventActions } from '@/components/EventActions';
+import { VenueMap } from '@/components/VenueMap';
+import { Equalizer } from '@/components/ui/Equalizer';
+import { Reveal } from '@/components/ui/Reveal';
+import { getUpcomingEvents, getPastEvents, getEvents, getVenueLocations, DbEvent } from '@/lib/db';
+import { buildVenueMap, type VenueMapData } from '@/lib/venue-map';
+import { locationsByQuery } from '@/lib/venue-geocoding';
 import { formatDate } from '@/lib/utils';
 
 export const revalidate = 3600;
@@ -65,6 +71,8 @@ function EventCard({ event, isPast = false }: { event: DbEvent; isPast?: boolean
             {event.description && <p className="text-zinc-500 text-sm">{event.description}</p>}
           </div>
 
+          {!isPast && <EventActions event={event} className="mt-3" />}
+
           {event.ticket_url && !isPast && (
             <div className="mt-3">
               <a href={event.ticket_url} target="_blank" rel="noopener noreferrer">
@@ -91,6 +99,16 @@ export default async function SchedulePage() {
     pastEvents = past;
   } catch (error) {
     console.warn('Unable to fetch events:', error);
+  }
+
+  let venueMap: VenueMapData | null = null;
+  try {
+    const [allEvents, locations] = await Promise.all([getEvents(), getVenueLocations()]);
+    const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date());
+    const map = buildVenueMap(allEvents, locationsByQuery(locations), todayKey);
+    if (map.pins.length > 0) venueMap = map;
+  } catch (error) {
+    console.warn('Unable to build venue map:', error);
   }
 
   const eventSchema =
@@ -139,8 +157,12 @@ export default async function SchedulePage() {
 
         {upcomingEvents.length > 0 ? (
           <div className="space-y-4">
-            {upcomingEvents.map((event: DbEvent) => (
-              <EventCard key={event.id} event={event} />
+            {upcomingEvents.map((event: DbEvent, index: number) => (
+              <Reveal key={event.id} delay={Math.min(index, 4) * 80}>
+                <div id={`show-${event.id}`} className="scroll-mt-24">
+                  <EventCard event={event} />
+                </div>
+              </Reveal>
             ))}
           </div>
         ) : (
@@ -151,12 +173,34 @@ export default async function SchedulePage() {
           </div>
         )}
 
+        {venueMap && (
+          <Reveal className="mt-20">
+            <section aria-labelledby="venue-map-heading">
+              <div className="mb-6 flex items-end justify-between gap-4">
+                <div>
+                  <h2 id="venue-map-heading" className="font-display text-2xl font-bold text-white">
+                    Where Kelso Plays
+                  </h2>
+                  <p className="mt-1 text-zinc-400">
+                    {venueMap.pins.length} {venueMap.pins.length === 1 ? 'venue' : 'venues'} across the Front Range. Tap
+                    a pin for details.
+                  </p>
+                </div>
+                <Equalizer className="mb-1 hidden h-6 sm:inline-flex" bars={5} />
+              </div>
+              <VenueMap data={venueMap} />
+            </section>
+          </Reveal>
+        )}
+
         {pastEvents.length > 0 && (
           <div className="mt-16">
             <h2 className="font-display text-2xl font-bold text-white mb-8">Past Shows</h2>
             <div className="space-y-4">
               {pastEvents.map((event: DbEvent) => (
-                <EventCard key={event.id} event={event} isPast />
+                <Reveal key={event.id}>
+                  <EventCard event={event} isPast />
+                </Reveal>
               ))}
             </div>
           </div>

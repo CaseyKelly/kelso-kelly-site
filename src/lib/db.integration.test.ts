@@ -16,9 +16,22 @@ import {
   upsertWebhookChannel,
   isKnownWebhookChannel,
   incrementContactRateLimit,
+  getEventById,
+  getVenueLocations,
+  upsertVenueLocation,
 } from './db';
+import { toDateKey } from './event-links';
 
-const TABLES = ['events', 'photos', 'videos', 'sync_log', 'webhook_channels', 'youtube_uploads', 'contact_rate_limits'];
+const TABLES = [
+  'events',
+  'photos',
+  'videos',
+  'sync_log',
+  'webhook_channels',
+  'youtube_uploads',
+  'contact_rate_limits',
+  'venue_locations',
+];
 
 beforeEach(async () => {
   await sql.query(`TRUNCATE ${TABLES.join(', ')} RESTART IDENTITY CASCADE`, []);
@@ -306,5 +319,44 @@ describe('incrementContactRateLimit', () => {
   it('counts concurrent requests atomically', async () => {
     const results = await Promise.all(Array.from({ length: 10 }, () => incrementContactRateLimit('203.0.113.3', 3600)));
     expect(results.map((r) => r.count).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+});
+
+describe('getEventById', () => {
+  it('returns the event, or null for an unknown id', async () => {
+    const { event } = await upsertEvent({
+      google_event_id: 'evt-by-id',
+      title: 'Live at The Aggie',
+      date: '2026-08-15',
+      time: '7:00 PM',
+    });
+
+    const found = await getEventById(event.id);
+    expect(found).toMatchObject({ id: event.id, title: 'Live at The Aggie', time: '7:00 PM' });
+    // Whatever type the driver hands back for a DATE, it maps to the right calendar day.
+    expect(toDateKey(found!.date)).toBe('2026-08-15');
+    expect(await getEventById(event.id + 1000)).toBeNull();
+  });
+});
+
+describe('venue locations', () => {
+  it('stores found and not-found geocoding results', async () => {
+    await upsertVenueLocation({ query: '204 S College Ave, Fort Collins, CO', lat: 40.5853, lng: -105.0767 });
+    await upsertVenueLocation({ query: 'Nowhere, Colorado', lat: null, lng: null });
+
+    const rows = await getVenueLocations();
+    const byQuery = new Map(rows.map((r) => [r.query, r]));
+    expect(byQuery.get('204 S College Ave, Fort Collins, CO')).toMatchObject({ lat: 40.5853, lng: -105.0767 });
+    expect(byQuery.get('Nowhere, Colorado')).toMatchObject({ lat: null, lng: null });
+    expect(new Date(byQuery.get('Nowhere, Colorado')!.geocoded_at).getTime()).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it('overwrites an earlier result for the same query', async () => {
+    await upsertVenueLocation({ query: 'Old Town Square, Colorado', lat: null, lng: null });
+    await upsertVenueLocation({ query: 'Old Town Square, Colorado', lat: 40.5875, lng: -105.0763 });
+
+    const rows = await getVenueLocations();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ lat: 40.5875, lng: -105.0763 });
   });
 });

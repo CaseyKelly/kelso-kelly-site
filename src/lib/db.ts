@@ -109,6 +109,42 @@ export async function getPastEvents(limit = 5) {
   return result as DbEvent[];
 }
 
+export async function getEventById(id: number): Promise<DbEvent | null> {
+  const result = await sql`SELECT * FROM events WHERE id = ${id}`;
+  return (result[0] as DbEvent | undefined) ?? null;
+}
+
+/**
+ * A geocoded show location, keyed by the query string built by
+ * venueLocationQuery() in src/lib/venue-map.ts. lat/lng are null when the
+ * geocoder found nothing, so the address isn't looked up again until
+ * geocoded_at is old enough to retry.
+ */
+export interface DbVenueLocation {
+  query: string;
+  lat: number | null;
+  lng: number | null;
+  geocoded_at: Date;
+}
+
+export async function getVenueLocations(): Promise<DbVenueLocation[]> {
+  const result = await sql`SELECT query, lat, lng, geocoded_at FROM venue_locations`;
+  return result as DbVenueLocation[];
+}
+
+export async function upsertVenueLocation(location: {
+  query: string;
+  lat: number | null;
+  lng: number | null;
+}): Promise<void> {
+  await sql`
+    INSERT INTO venue_locations (query, lat, lng, geocoded_at)
+    VALUES (${location.query}, ${location.lat}, ${location.lng}, NOW())
+    ON CONFLICT (query)
+    DO UPDATE SET lat = EXCLUDED.lat, lng = EXCLUDED.lng, geocoded_at = NOW()
+  `;
+}
+
 export async function getPhotos(category?: DbPhoto['category']) {
   if (category) {
     const result = await sql`

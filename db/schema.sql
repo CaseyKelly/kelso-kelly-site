@@ -103,15 +103,3 @@ CREATE TABLE IF NOT EXISTS contact_rate_limits (
   window_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   request_count INTEGER NOT NULL DEFAULT 1
 );
-
--- Geocoded show locations for the venue map on /schedule. Keyed by the
--- lookup string built from an event's address or venue (venueLocationQuery()
--- in src/lib/venue-map.ts). Filled in by calendar sync via OpenStreetMap
--- Nominatim; lat/lng stay NULL when nothing was found, and such rows are
--- retried after a while.
-CREATE TABLE IF NOT EXISTS venue_locations (
-  query TEXT PRIMARY KEY,
-  lat DOUBLE PRECISION,
-  lng DOUBLE PRECISION,
-  geocoded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);

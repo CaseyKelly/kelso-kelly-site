@@ -5,12 +5,8 @@ import { Button } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { JsonLd } from '@/components/JsonLd';
 import { EventActions } from '@/components/EventActions';
-import { VenueMap } from '@/components/VenueMap';
-import { Equalizer } from '@/components/ui/Equalizer';
 import { Reveal } from '@/components/ui/Reveal';
-import { getUpcomingEvents, getPastEvents, getEvents, getVenueLocations, DbEvent } from '@/lib/db';
-import { buildVenueMap, type VenueMapData } from '@/lib/venue-map';
-import { locationsByQuery } from '@/lib/venue-geocoding';
+import { getUpcomingEvents, getPastEvents, DbEvent } from '@/lib/db';
 import { formatDate } from '@/lib/utils';
 
 export const revalidate = 3600;
@@ -101,16 +97,6 @@ export default async function SchedulePage() {
     console.warn('Unable to fetch events:', error);
   }
 
-  let venueMap: VenueMapData | null = null;
-  try {
-    const [allEvents, locations] = await Promise.all([getEvents(), getVenueLocations()]);
-    const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date());
-    const map = buildVenueMap(allEvents, locationsByQuery(locations), todayKey);
-    if (map.pins.length > 0) venueMap = map;
-  } catch (error) {
-    console.warn('Unable to build venue map:', error);
-  }
-
   const eventSchema =
     upcomingEvents.length > 0
       ? {
@@ -171,26 +157,6 @@ export default async function SchedulePage() {
             <h3 className="text-xl font-semibold text-white mb-2">No Upcoming Shows</h3>
             <p className="text-zinc-400">Check back soon for new show announcements!</p>
           </div>
-        )}
-
-        {venueMap && (
-          <Reveal className="mt-20">
-            <section aria-labelledby="venue-map-heading">
-              <div className="mb-6 flex items-end justify-between gap-4">
-                <div>
-                  <h2 id="venue-map-heading" className="font-display text-2xl font-bold text-white">
-                    Where Kelso Plays
-                  </h2>
-                  <p className="mt-1 text-zinc-400">
-                    {venueMap.pins.length} {venueMap.pins.length === 1 ? 'venue' : 'venues'} across the Front Range. Tap
-                    a pin for details.
-                  </p>
-                </div>
-                <Equalizer className="mb-1 hidden h-6 sm:inline-flex" bars={5} />
-              </div>
-              <VenueMap data={venueMap} />
-            </section>
-          </Reveal>
         )}
 
         {pastEvents.length > 0 && (

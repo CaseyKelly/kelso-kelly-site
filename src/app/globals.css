@@ -127,23 +127,6 @@ html {
   animation: eq-bounce 900ms ease-in-out infinite;
 }
 
-/* Pulsing ring behind map pins for venues with an upcoming show. */
-@keyframes map-ping {
-  0% {
-    transform: scale(1);
-    opacity: 0.6;
-  }
-  80%,
-  100% {
-    transform: scale(2.6);
-    opacity: 0;
-  }
-}
-
-.map-ping {
-  animation: map-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-
 /* Vinyl record peeking out behind the bio photo on the home page. */
 .vinyl {
   background:
@@ -194,7 +177,6 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
   .eq-bar,
-  .map-ping,
   .vinyl {
     animation: none;
   }

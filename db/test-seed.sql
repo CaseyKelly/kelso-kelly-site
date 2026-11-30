@@ -18,10 +18,3 @@ INSERT INTO videos (title, youtube_url, thumbnail_url, description, category, or
   ('Live at The Aggie', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg', 'A full live set.', 'live', 0),
   ('Unlisted Song Cover', 'https://youtu.be/dQw4w9WgXcQ', NULL, NULL, 'music-video', 1)
 ON CONFLICT (youtube_url) DO NOTHING;
-
--- Geocoded locations for the seeded events, so the /schedule venue map has pins.
-INSERT INTO venue_locations (query, lat, lng) VALUES
-  ('123 Main St, Fort Collins, CO', 40.5853, -105.0844),
-  ('Old Town Square, Fort Collins, CO', 40.5875, -105.0763),
-  ('204 S College Ave, Fort Collins, CO', 40.5856, -105.0770)
-ON CONFLICT (query) DO NOTHING;

@@ -1,5 +1,6 @@
 import { google } from 'googleapis';
 import { Readable } from 'stream';
+import { channelToken } from './webhook-token';
 
 // Initialize Google Drive API with service account
 function getDriveClient() {
@@ -209,6 +210,8 @@ export async function watchFolder(webhookUrl: string, channelId: string, folderI
         type: 'web_hook',
         address: webhookUrl,
         expiration: expiration.toString(),
+        // Echoed back on every message so receivers can verify the handshake
+        token: channelToken(channelId),
       },
     });
 

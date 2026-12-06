@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isKnownWebhookChannel, recordWebhookActivity } from '@/lib/db';
 import { reportError } from '@/lib/report-error';
+import { isValidChannelToken } from '@/lib/webhook-token';
 import { syncPhotos } from '@/lib/sync';
 import { sendWebhookAlert } from '@/lib/notifications';
 
@@ -27,8 +28,14 @@ export async function POST(request: NextRequest) {
       changedField,
     });
 
-    // Sync message - just acknowledge
+    // Sync handshake for a new channel. It arrives before the channel's row is
+    // saved, so it's verified by the token we gave Google, not the DB.
     if (resourceState === 'sync') {
+      if (!isValidChannelToken(channelId, request.headers.get('x-goog-channel-token'))) {
+        console.warn('Drive webhook handshake rejected: invalid channel token', { channelId });
+        await recordWebhookActivity('webhook-drive', 'rejected');
+        return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
+      }
       console.log('Drive webhook sync message received');
       await recordWebhookActivity('webhook-drive', 'handshake');
       return NextResponse.json({ received: true });

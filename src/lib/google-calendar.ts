@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { channelToken } from './webhook-token';
 
 // Initialize Google Calendar API with service account
 function getCalendarClient() {
@@ -232,6 +233,8 @@ export async function watchCalendar(webhookUrl: string, channelId: string) {
         type: 'web_hook',
         address: webhookUrl,
         expiration: expiration.toString(),
+        // Echoed back on every message so receivers can verify the handshake
+        token: channelToken(channelId),
       },
     });
 

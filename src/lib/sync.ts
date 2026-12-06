@@ -252,6 +252,7 @@ export async function syncPhotos(force = false, trigger: SyncTrigger = 'manual')
     } catch (error) {
       errorCount += existingFileUpdates.length;
       console.error('✗ Error updating existing photo metadata:', error);
+      reportError(error, { area: 'sync-photos', tags: { trigger, step: 'update-metadata' } });
     }
 
     for (let i = 0; i < files.length; i++) {
@@ -319,6 +320,11 @@ export async function syncPhotos(force = false, trigger: SyncTrigger = 'manual')
         } else {
           errorCount++;
           console.error(`✗ Error processing ${file.name}:`, error);
+          reportError(error, {
+            area: 'sync-photos',
+            tags: { trigger, step: 'process-photo' },
+            extra: { fileId: file.id, fileName: file.name },
+          });
         }
         // Continue with next file regardless
       }
@@ -347,6 +353,11 @@ export async function syncPhotos(force = false, trigger: SyncTrigger = 'manual')
         } catch (error) {
           errorCount++;
           console.error(`✗ Error deleting photo ${dbPhotoId}:`, error);
+          reportError(error, {
+            area: 'sync-photos',
+            tags: { trigger, step: 'delete-photo' },
+            extra: { fileId: dbPhotoId },
+          });
         }
       }
     }

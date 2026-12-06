@@ -3,6 +3,7 @@ import { isKnownWebhookChannel, recordWebhookActivity } from '@/lib/db';
 import { triggerYoutubeSyncWorkflow } from '@/lib/github-actions';
 import { sendWebhookAlert } from '@/lib/notifications';
 import { reportError } from '@/lib/report-error';
+import { isValidChannelToken } from '@/lib/webhook-token';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 15; // Only needs to fire a GitHub API call, not do the upload itself
@@ -24,7 +25,14 @@ export async function POST(request: NextRequest) {
 
     console.log('Drive videos webhook received:', { resourceState, channelId, resourceId });
 
+    // Sync handshake for a new channel. It arrives before the channel's row is
+    // saved, so it's verified by the token we gave Google, not the DB.
     if (resourceState === 'sync') {
+      if (!isValidChannelToken(channelId, request.headers.get('x-goog-channel-token'))) {
+        console.warn('Drive videos webhook handshake rejected: invalid channel token', { channelId });
+        await recordWebhookActivity('webhook-drive-videos', 'rejected');
+        return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
+      }
       await recordWebhookActivity('webhook-drive-videos', 'handshake');
       return NextResponse.json({ received: true });
     }

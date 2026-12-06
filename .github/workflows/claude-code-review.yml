@@ -53,7 +53,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history so the skill can diff against the merge-base with
           # the PR's base branch.
@@ -63,7 +63,7 @@ jobs:
       # it runs with this job's PR write access and Anthropic token. The action only
       # pins a marketplace given as a local path. To update, bump the commit and the date.
       - name: Check out the code-review plugin
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: mattpocock/skills
           # main on 2026-12-05

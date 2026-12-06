@@ -1,0 +1,162 @@
+name: Claude Code Review
+
+# Reviews every PR with Matt Pocock's `code-review` skill
+# (https://github.com/mattpocock/skills) and posts the result as one PR
+# comment, via https://github.com/anthropics/claude-code-action. The skill
+# reviews the diff on two separate axes: Standards (this repo's documented
+# rules plus a code-smell baseline) and Spec (does it do what the PR/issue
+# asked for).
+#
+# Authenticates to the Claude API with workload identity federation: the
+# action exchanges this workflow's GitHub OIDC token for a short-lived
+# Anthropic token, so no API key is stored in the repo. The IDs below aren't
+# secrets - the federation rule in the Claude Console decides which repos and
+# workflows may use them, and it must accept `pull_request` runs from this
+# repo (OIDC subject `repo:CaseyKelly/kelso-kelly-site:pull_request`).
+
+# Runs once per PR, not on every push: when it's opened as non-draft or
+# marked ready for review. To re-review after more pushes, add the
+# `claude-review` label; the job removes it afterwards so it can be added
+# again next time.
+on:
+  pull_request:
+    types: [opened, ready_for_review, labeled]
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  # Lets the Spec axis read issues the PR links to.
+  issues: read
+  # Required for workload identity federation (and for claude-code-action to
+  # mint its GitHub token) - the OIDC token is what gets exchanged.
+  id-token: write
+
+jobs:
+  review:
+    # Fork PRs don't get an OIDC token, so federation can't authenticate them -
+    # skip rather than fail. Bot-authored PRs (Renovate, Dependabot) are
+    # skipped too: claude-code-action refuses non-human actors and fails the
+    # job, and dependency bumps aren't worth a spec/standards review anyway.
+    # Of the `labeled` events, only the `claude-review` label triggers a review.
+    if: >-
+      (github.event.action != 'labeled' || github.event.label.name == 'claude-review') &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Full history so the skill can diff against the merge-base with
+          # the PR's base branch.
+          fetch-depth: 0
+
+      # The skill's plugin, at a commit we chose rather than whatever its repo's main is today:
+      # it runs with this job's PR write access and Anthropic token. The action only
+      # pins a marketplace given as a local path. To update, bump the commit and the date.
+      - name: Check out the code-review plugin
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: mattpocock/skills
+          # main on 2026-12-05
+          ref: f72828b1963140a33111a18bb3c4c64ebac305bc
+          path: .review-plugins/mattpocock-skills
+          persist-credentials: false
+
+      - name: Review with mattpocock-skills:code-review
+        id: review
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          anthropic_federation_rule_id: fdrl_01TmCaWaq9mVwfpiZPfw4yGT
+          anthropic_organization_id: 0bcba049-4ac3-4743-8b46-9a5f1577d730
+          anthropic_service_account_id: svac_01AbVedmnFRZEjUrRLhfGtgi
+          anthropic_workspace_id: wrkspc_01Ey3dq8jZjJ6ztsTw3rLwJT
+          plugin_marketplaces: ${{ github.workspace }}/.review-plugins/mattpocock-skills
+          plugins: mattpocock-skills@mattpocock
+          # A bare "/code-review" prompt doesn't work here: in headless mode
+          # an unresolved slash command exits with zero turns and the job
+          # still goes green. So the prompt asks for the skill in plain
+          # words (Claude loads it with the Skill tool), and the "Verify"
+          # step below fails the job if Claude never actually ran.
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            BASE BRANCH: origin/${{ github.event.pull_request.base.ref }}
+
+            Load the `mattpocock-skills:code-review` skill with the Skill tool
+            and follow it to review this pull request. The PR branch is
+            checked out in the working directory. You are running unattended
+            in CI, so never stop to ask a question; use these answers to the
+            questions the skill would otherwise ask:
+
+            - Fixed point: `origin/${{ github.event.pull_request.base.ref }}`
+              (diff with `git diff origin/${{ github.event.pull_request.base.ref }}...HEAD`).
+            - Issue tracker: GitHub issues on this repo. There is no
+              `docs/agents/issue-tracker.md`; don't mention it. Read issues
+              with `gh issue view <n> --comments`.
+            - Spec: the PR title and description (`gh pr view ${{ github.event.pull_request.number }}`)
+              plus any issues they or the commit messages reference. If none
+              of those state what the change is meant to do, skip the Spec
+              axis and say "no spec available".
+            - Standards sources: `CLAUDE.md`, `AGENTS.md` and `README.md`.
+              There is no `CONTEXT.md` or `docs/adr/`; don't mention them.
+              Skip anything ESLint, Prettier or `tsc` enforce
+              (`npm run lint`, `npm run format:check`, `npm run typecheck`).
+
+            When the skill's report is ready, post it as one PR comment:
+            write it to `claude-review.md` with the Write tool, then run
+            `gh pr comment ${{ github.event.pull_request.number }} --body-file claude-review.md --edit-last --create-if-none`
+            so a re-review updates the same comment instead of adding a new
+            one. Start the comment with the heading `## Claude code review`
+            and the short SHA of HEAD. Only post that comment; don't reply
+            with the review as a chat message.
+          claude_args: |
+            --allowedTools "Skill,Agent,Task,Read,Grep,Glob,Write,Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*)"
+
+      # claude-code-action reports success even when Claude exits without
+      # doing anything, so fail loudly if the run used no turns. When the run
+      # errored, print just Claude's error message - the action hides its
+      # output (show_full_output would dump the whole transcript into these
+      # public logs), which otherwise leaves a failure with no cause.
+      - name: Verify Claude actually reviewed
+        if: always() && steps.review.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+        run: |
+          result='[.. | objects | select(.type? == "result")] | last'
+          turns=$(jq "$result | .num_turns // 0" "$EXECUTION_FILE")
+          is_error=$(jq "$result | .is_error // false" "$EXECUTION_FILE")
+          echo "Claude used $turns turn(s), is_error=$is_error"
+          if [ "$is_error" = "true" ]; then
+            # The result text, else the last assistant message's text.
+            message=$(jq -r "
+              ($result | .result // empty | tostring),
+              ([.. | objects | select(.type? == \"assistant\")] | last
+                | [.message.content[]? | select(.type == \"text\") | .text] | join(\"\\n\"))
+              | select(. != \"\")" "$EXECUTION_FILE" | head -c 2000)
+            echo "::error::Claude run failed: ${message:-no error message in the execution file}"
+            exit 1
+          fi
+          if [ "$turns" -eq 0 ]; then
+            echo "::error::Claude exited without running (0 turns) - no review was posted"
+            exit 1
+          fi
+
+      # Clear the re-review label (even if the review failed) so adding it
+      # again triggers a fresh review.
+      - name: Remove claude-review label
+        if: always() && github.event.action == 'labeled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api -X DELETE
+          "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels/claude-review"
+          || true

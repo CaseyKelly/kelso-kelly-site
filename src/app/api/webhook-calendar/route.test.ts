@@ -56,7 +56,7 @@ describe('POST /api/webhook-calendar', () => {
     mockedSync.mockResolvedValue({ success: true, message: 'synced', details: { created: 1 } });
     const response = await POST(makeRequest({ 'x-goog-resource-state': 'exists' }));
     const json = await response.json();
-    expect(mockedSync).toHaveBeenCalledWith(true, 'webhook');
+    expect(mockedSync).toHaveBeenCalledWith({ force: true, trigger: 'webhook' });
     expect(response.status).toBe(200);
     expect(json.synced).toBe(true);
   });

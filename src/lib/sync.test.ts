@@ -21,9 +21,6 @@ import { put, del } from '@vercel/blob';
 import { shouldSync } from './sync-throttle';
 import { reportError } from './report-error';
 
-vi.mock('./report-error', () => ({
-  reportError: vi.fn(),
-}));
 vi.mock('./google-calendar', () => ({
   fetchAllCalendarEvents: vi.fn(),
 }));
@@ -69,6 +66,9 @@ vi.mock('@vercel/blob', () => ({
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
+vi.mock('./report-error', () => ({
+  reportError: vi.fn(),
+}));
 vi.mock('./sync-throttle', () => ({
   shouldSync: vi.fn(),
 }));
@@ -93,6 +93,7 @@ const mocked = {
   put: vi.mocked(put),
   del: vi.mocked(del),
   shouldSync: vi.mocked(shouldSync),
+  reportError: vi.mocked(reportError),
 };
 
 function makeEvent(id: string, overrides: Partial<Record<string, unknown>> = {}) {
@@ -135,7 +136,7 @@ describe('syncCalendarEvents', () => {
     mocked.fetchAllCalendarEvents.mockResolvedValue([]);
     mocked.getEventIds.mockResolvedValue(new Set());
 
-    await syncCalendarEvents(true);
+    await syncCalendarEvents({ force: true });
 
     expect(mocked.shouldSync).not.toHaveBeenCalled();
   });
@@ -232,7 +233,7 @@ describe('syncCalendarEvents', () => {
   it('records what triggered the sync in the sync log', async () => {
     mocked.fetchAllCalendarEvents.mockResolvedValue([]);
 
-    await syncCalendarEvents(true, 'webhook');
+    await syncCalendarEvents({ force: true, trigger: 'webhook' });
 
     expect(mocked.logSync).toHaveBeenCalledWith(
       expect.objectContaining({ sync_type: 'calendar', status: 'success', triggered_by: 'webhook' })
@@ -350,10 +351,21 @@ describe('syncPhotos', () => {
     expect(result.details!.errors).toBe(1);
     expect(result.details!.created).toBe(1);
     expect(result.success).toBe(false); // errorCount > 0
-    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'sharp exploded' }), {
+  });
+
+  it('reports a per-file processing error to Sentry, even though the sync carries on', async () => {
+    mocked.listImageFilesInFolder.mockResolvedValue([driveFile('broken')]);
+    mocked.getPhotoImageDataByDriveId.mockResolvedValue(new Map());
+    mocked.downloadFile.mockResolvedValue(Buffer.from('bad'));
+    const error = new Error('sharp exploded');
+    mocked.optimizeImage.mockRejectedValue(error);
+
+    await syncPhotos({ trigger: 'cron' });
+
+    expect(mocked.reportError).toHaveBeenCalledWith(error, {
       area: 'sync-photos',
-      tags: { trigger: 'manual', step: 'process-photo' },
-      extra: { fileId: 'broken', fileName: 'broken.jpg' },
+      tags: { trigger: 'cron', step: 'process-file' },
+      extra: { fileId: 'broken' },
     });
   });
 
@@ -391,7 +403,7 @@ describe('syncPhotos', () => {
     );
     mocked.updatePhotosMetadata.mockRejectedValueOnce(new Error('db down'));
 
-    const result = await syncPhotos(true, 'webhook');
+    const result = await syncPhotos({ force: true, trigger: 'webhook' });
 
     expect(result.success).toBe(false);
     expect(result.details!.errors).toBe(2);
@@ -434,7 +446,7 @@ describe('syncPhotos', () => {
     expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'db down' }), {
       area: 'sync-photos',
       tags: { trigger: 'manual', step: 'delete-photo' },
-      extra: { fileId: 'p1' },
+      extra: { photoId: 'p1' },
     });
   });
 

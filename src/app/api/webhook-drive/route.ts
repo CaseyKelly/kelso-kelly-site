@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { recordWebhookActivity } from '@/lib/db';
+import { checkWebhookDelivery } from '@/lib/webhook-delivery';
 import { reportError } from '@/lib/report-error';
-import { isValidChannelToken } from '@/lib/webhook-token';
-import { webhookChannels } from '@/lib/webhook-channels';
 import { syncPhotos } from '@/lib/sync';
 import { sendWebhookAlert } from '@/lib/notifications';
 
@@ -29,26 +27,17 @@ export async function POST(request: NextRequest) {
       changedField,
     });
 
-    // Sync handshake for a new channel. It arrives before the channel's row is
-    // saved, so it's verified by the token we gave Google, not the DB.
-    if (resourceState === 'sync') {
-      if (!isValidChannelToken(channelId, request.headers.get('x-goog-channel-token'))) {
-        console.warn('Drive webhook handshake rejected: invalid channel token', { channelId });
-        await recordWebhookActivity('webhook-drive', 'rejected');
-        return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
-      }
+    const delivery = await checkWebhookDelivery(request, 'webhook-drive', 'photos');
+
+    // Sync message - just acknowledge
+    if (delivery === 'handshake') {
       console.log('Drive webhook sync message received');
-      await recordWebhookActivity('webhook-drive', 'handshake');
       return NextResponse.json({ received: true });
     }
 
-    if (!(await webhookChannels.verify(request.headers, 'photos'))) {
-      console.warn('Drive webhook rejected: unknown channel', { channelId, resourceId });
-      await recordWebhookActivity('webhook-drive', 'rejected');
+    if (delivery === 'rejected') {
       return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
     }
-
-    await recordWebhookActivity('webhook-drive', 'notification');
 
     // Change notification - trigger photo sync. Trashing a photo arrives as
     // 'trash' (not 'update'), so it must be included or deletions only reach
@@ -61,7 +50,7 @@ export async function POST(request: NextRequest) {
       try {
         // Wait for sync to complete before responding (force=true bypasses throttling)
         const syncStartTime = Date.now();
-        const result = await syncPhotos(true, 'webhook');
+        const result = await syncPhotos({ force: true, trigger: 'webhook' });
         const syncDuration = Date.now() - syncStartTime;
 
         console.log(`Photo sync completed in ${syncDuration}ms:`, result);

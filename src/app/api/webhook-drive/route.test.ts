@@ -62,7 +62,7 @@ describe('POST /api/webhook-drive', () => {
     async (resourceState) => {
       mockedSync.mockResolvedValue({ success: true, message: 'synced' });
       const response = await POST(makeRequest({ 'x-goog-resource-state': resourceState }));
-      expect(mockedSync).toHaveBeenCalledWith(true, 'webhook');
+      expect(mockedSync).toHaveBeenCalledWith({ force: true, trigger: 'webhook' });
       expect(response.status).toBe(200);
     }
   );

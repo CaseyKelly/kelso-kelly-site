@@ -5,6 +5,7 @@ import { sendWebhookAlert } from '@/lib/notifications';
 import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
 import { stopWatchingCalendar } from '@/lib/google-calendar';
 import { stopWatchingFolder } from '@/lib/google-drive';
+import { channelTargetKey } from '@/lib/webhook-channel-policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,9 +34,9 @@ async function runWebhookRenewalJob(): Promise<NextResponse> {
     const duplicatesToDelete: string[] = [];
 
     for (const channel of channels) {
-      // Drive channels watch different folders (photos, videos), so a duplicate
-      // is the same type AND folder - keying on type alone deletes a valid watch.
-      const key = `${channel.resource_type}:${channel.folder_id ?? ''}`;
+      // Keyed on what the channel watches (type AND folder) - keying on type
+      // alone deletes the valid photos/videos Drive watch pair
+      const key = channelTargetKey(channel);
       const existing = channelsByResource.get(key);
       if (existing) {
         // Found duplicate - keep the one with later expiration

@@ -4,6 +4,7 @@ import { setupDriveWebhook, getExpectedDriveWebhooks } from '@/lib/webhooks';
 import { stopWatchingFolder } from '@/lib/google-drive';
 import { sendWebhookAlert } from '@/lib/notifications';
 import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
+import { RENEWAL_THRESHOLD_MS } from '@/lib/webhook-channel-policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,7 @@ async function runDriveWebhookRenewalJob(): Promise<NextResponse> {
     console.log('Running Drive webhook renewal cron...');
     const channels = await getWebhookChannels();
     const now = Date.now();
-    const renewalThreshold = 18 * 60 * 60 * 1000; // 18 hours (75% of 24h lifespan)
+    const renewalThreshold = RENEWAL_THRESHOLD_MS.drive;
 
     const driveChannels = channels.filter((c) => c.resource_type === 'drive');
     const results = {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { syncVideos } from '@/lib/sync';
-import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
+import { CRON_MONITORS, isVercelCronRequest, withCronMonitor } from '@/lib/cron-monitor';
+import type { SyncTrigger } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // 60 seconds max execution time
@@ -45,14 +46,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  return withCronMonitor(request, CRON_MONITORS['/api/sync-videos'], runVideoSyncJob);
+  return withCronMonitor(request, CRON_MONITORS['/api/sync-videos'], () =>
+    runVideoSyncJob(isVercelCronRequest(request) ? 'cron' : 'manual')
+  );
 }
 
-async function runVideoSyncJob(): Promise<NextResponse> {
+async function runVideoSyncJob(trigger: SyncTrigger): Promise<NextResponse> {
   try {
     console.log('Video sync triggered via GET (cron or manual)');
 
-    const result = await syncVideos();
+    const result = await syncVideos(false, trigger);
 
     return NextResponse.json(result, {
       status: result.success ? 200 : 500,

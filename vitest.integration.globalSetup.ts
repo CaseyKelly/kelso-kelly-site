@@ -20,6 +20,7 @@ const APP_TABLES = [
   'webhook_channels',
   'youtube_uploads',
   'contact_rate_limits',
+  'webhook_activity',
 ];
 
 export default async function setup() {

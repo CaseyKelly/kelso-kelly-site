@@ -5,6 +5,7 @@ import { getWebhookChannels, deleteWebhookChannel } from '@/lib/db';
 import { setupDriveWebhook, getExpectedDriveWebhooks } from '@/lib/webhooks';
 import { stopWatchingFolder } from '@/lib/google-drive';
 import { sendWebhookAlert } from '@/lib/notifications';
+import { reportError } from '@/lib/report-error';
 
 vi.mock('@/lib/db', () => ({
   getWebhookChannels: vi.fn(),
@@ -16,6 +17,9 @@ vi.mock('@/lib/webhooks', () => ({
 }));
 vi.mock('@/lib/google-drive', () => ({
   stopWatchingFolder: vi.fn(),
+}));
+vi.mock('@/lib/report-error', () => ({
+  reportError: vi.fn(),
 }));
 vi.mock('@/lib/notifications', () => ({
   sendWebhookAlert: vi.fn(),
@@ -46,6 +50,7 @@ const mockedSetupDrive = vi.mocked(setupDriveWebhook);
 const mockedExpected = vi.mocked(getExpectedDriveWebhooks);
 const mockedStopFolder = vi.mocked(stopWatchingFolder);
 const mockedAlert = vi.mocked(sendWebhookAlert);
+const mockedReportError = vi.mocked(reportError);
 
 function makeRequest(headers: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/cron/renew-drive-webhooks', { headers });
@@ -70,6 +75,7 @@ beforeEach(() => {
   mockedExpected.mockReset().mockReturnValue([]);
   mockedStopFolder.mockReset().mockResolvedValue(undefined as never);
   mockedAlert.mockReset().mockResolvedValue(undefined);
+  mockedReportError.mockReset();
   checkIns.length = 0;
   delete process.env.CRON_SECRET;
 });
@@ -241,6 +247,10 @@ describe('GET /api/cron/renew-drive-webhooks', () => {
     expect(json.success).toBe(false);
     expect(mockedAlert).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'renewal_failed', message: expect.stringContaining('photos-folder') })
+    );
+    expect(mockedReportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'forbidden' }),
+      expect.objectContaining({ area: 'renew-drive-webhooks', extra: { folderId: 'photos-folder' } })
     );
   });
 

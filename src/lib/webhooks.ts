@@ -2,6 +2,7 @@ import { watchCalendar, stopWatchingCalendar } from './google-calendar';
 import { watchFolder, stopWatchingFolder } from './google-drive';
 import { upsertWebhookChannel, getWebhookChannels, deleteWebhookChannel } from './db';
 import { RENEWAL_THRESHOLD_MS } from './webhook-channel-policy';
+import { reportError } from './report-error';
 
 /**
  * Set up webhook for Google Calendar
@@ -148,6 +149,11 @@ export async function renewWebhooks(baseUrl: string) {
         console.log(`Successfully renewed ${channel.resource_type} webhook (${channel.channel_id} -> ${newChannelId})`);
       } catch (error) {
         console.error(`Failed to renew ${channel.resource_type} webhook:`, error);
+        reportError(error, {
+          area: 'renew-webhooks',
+          tags: { resource_type: channel.resource_type },
+          extra: { channelId: channel.channel_id },
+        });
         results.failed.push(channel.channel_id);
       }
     }

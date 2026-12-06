@@ -72,12 +72,17 @@ export interface DbVideo {
   updated_at: Date;
 }
 
+/** What started a sync: a Google push notification, a Vercel cron run, or anything else (manual call, script) */
+export type SyncTrigger = 'webhook' | 'cron' | 'manual';
+
 export interface DbSyncLog {
   id: number;
   sync_type: 'calendar' | 'photos' | 'videos';
   status: 'success' | 'error';
   message: string | null;
   synced_at: Date;
+  /** NULL for rows logged before this column existed */
+  triggered_by: SyncTrigger | null;
 }
 
 // Helper functions for common queries
@@ -373,10 +378,11 @@ export async function logSync(log: {
   sync_type: DbSyncLog['sync_type'];
   status: DbSyncLog['status'];
   message?: string | null;
+  triggered_by: SyncTrigger;
 }) {
   return sql`
-    INSERT INTO sync_log (sync_type, status, message)
-    VALUES (${log.sync_type}, ${log.status}, ${log.message ?? null})
+    INSERT INTO sync_log (sync_type, status, message, triggered_by)
+    VALUES (${log.sync_type}, ${log.status}, ${log.message ?? null}, ${log.triggered_by})
     RETURNING *
   `;
 }
@@ -561,6 +567,66 @@ export async function isKnownWebhookChannel(
     LIMIT 1
   `;
   return result.length > 0;
+}
+
+/** A Google push-notification receiver route, named by its path under /api */
+export type WebhookEndpoint = 'webhook-calendar' | 'webhook-drive' | 'webhook-drive-videos';
+
+/**
+ * What a receiver saw: Google's 'sync' handshake for a new channel, a verified
+ * change notification, or a notification refused because its channel is unknown.
+ */
+export type WebhookActivityKind = 'handshake' | 'notification' | 'rejected';
+
+export interface DbWebhookActivity {
+  endpoint: WebhookEndpoint;
+  last_handshake_at: Date | null;
+  last_notification_at: Date | null;
+  notification_count: number;
+  last_rejected_at: Date | null;
+  rejected_count: number;
+}
+
+/**
+ * Record one webhook delivery against its endpoint. Never throws: it only
+ * feeds monitoring, so a DB hiccup here must not fail the webhook itself.
+ */
+export async function recordWebhookActivity(endpoint: WebhookEndpoint, kind: WebhookActivityKind): Promise<void> {
+  const isHandshake = kind === 'handshake';
+  const isNotification = kind === 'notification';
+  const isRejected = kind === 'rejected';
+
+  try {
+    await sql`
+      INSERT INTO webhook_activity (
+        endpoint, last_handshake_at, last_notification_at, notification_count, last_rejected_at, rejected_count
+      )
+      VALUES (
+        ${endpoint},
+        CASE WHEN ${isHandshake} THEN NOW() END,
+        CASE WHEN ${isNotification} THEN NOW() END,
+        CASE WHEN ${isNotification} THEN 1 ELSE 0 END,
+        CASE WHEN ${isRejected} THEN NOW() END,
+        CASE WHEN ${isRejected} THEN 1 ELSE 0 END
+      )
+      ON CONFLICT (endpoint) DO UPDATE SET
+        last_handshake_at = COALESCE(EXCLUDED.last_handshake_at, webhook_activity.last_handshake_at),
+        last_notification_at = COALESCE(EXCLUDED.last_notification_at, webhook_activity.last_notification_at),
+        notification_count = webhook_activity.notification_count + EXCLUDED.notification_count,
+        last_rejected_at = COALESCE(EXCLUDED.last_rejected_at, webhook_activity.last_rejected_at),
+        rejected_count = webhook_activity.rejected_count + EXCLUDED.rejected_count
+    `;
+  } catch (error) {
+    console.warn(`Could not record ${kind} for ${endpoint}:`, error);
+  }
+}
+
+export async function getWebhookActivity(): Promise<DbWebhookActivity[]> {
+  const result = await sql`
+    SELECT * FROM webhook_activity
+    ORDER BY endpoint ASC
+  `;
+  return result as DbWebhookActivity[];
 }
 
 export async function deleteWebhookChannel(channelId: string) {

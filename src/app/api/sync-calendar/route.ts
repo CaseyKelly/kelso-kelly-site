@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { syncCalendarEvents } from '@/lib/sync';
-import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
+import { CRON_MONITORS, isVercelCronRequest, withCronMonitor } from '@/lib/cron-monitor';
+import type { SyncTrigger } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // 60 seconds max execution time
@@ -41,14 +42,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  return withCronMonitor(request, CRON_MONITORS['/api/sync-calendar'], runCalendarSyncJob);
+  return withCronMonitor(request, CRON_MONITORS['/api/sync-calendar'], () =>
+    runCalendarSyncJob(isVercelCronRequest(request) ? 'cron' : 'manual')
+  );
 }
 
-async function runCalendarSyncJob(): Promise<NextResponse> {
+async function runCalendarSyncJob(trigger: SyncTrigger): Promise<NextResponse> {
   try {
     console.log('Calendar sync triggered via GET (cron or manual)');
 
-    const result = await syncCalendarEvents();
+    const result = await syncCalendarEvents(false, trigger);
 
     return NextResponse.json(result, {
       status: result.success ? 200 : 500,

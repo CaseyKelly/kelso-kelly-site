@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isKnownWebhookChannel } from '@/lib/db';
+import { isKnownWebhookChannel, recordWebhookActivity } from '@/lib/db';
+import { reportError } from '@/lib/report-error';
 import { syncPhotos } from '@/lib/sync';
 import { sendWebhookAlert } from '@/lib/notifications';
 
@@ -29,13 +30,17 @@ export async function POST(request: NextRequest) {
     // Sync message - just acknowledge
     if (resourceState === 'sync') {
       console.log('Drive webhook sync message received');
+      await recordWebhookActivity('webhook-drive', 'handshake');
       return NextResponse.json({ received: true });
     }
 
     if (!channelId || !resourceId || !(await isKnownWebhookChannel(channelId, resourceId, 'drive'))) {
       console.warn('Drive webhook rejected: unknown channel', { channelId, resourceId });
+      await recordWebhookActivity('webhook-drive', 'rejected');
       return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
     }
+
+    await recordWebhookActivity('webhook-drive', 'notification');
 
     // Change notification - trigger photo sync. Trashing a photo arrives as
     // 'trash' (not 'update'), so it must be included or deletions only reach
@@ -48,7 +53,7 @@ export async function POST(request: NextRequest) {
       try {
         // Wait for sync to complete before responding (force=true bypasses throttling)
         const syncStartTime = Date.now();
-        const result = await syncPhotos(true);
+        const result = await syncPhotos(true, 'webhook');
         const syncDuration = Date.now() - syncStartTime;
 
         console.log(`Photo sync completed in ${syncDuration}ms:`, result);
@@ -86,6 +91,7 @@ export async function POST(request: NextRequest) {
         }
       } catch (error) {
         console.error('Photo sync threw an error:', error);
+        reportError(error, { area: 'webhook-drive' });
 
         // Send email alert about sync error
         await sendWebhookAlert({
@@ -108,6 +114,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error('Error processing drive webhook:', error);
+    reportError(error, { area: 'webhook-drive' });
     // Still return 200 to acknowledge receipt
     return NextResponse.json({ received: true, error: `${error}` });
   }

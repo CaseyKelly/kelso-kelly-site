@@ -5,6 +5,7 @@ import { stopWatchingFolder } from '@/lib/google-drive';
 import { sendWebhookAlert } from '@/lib/notifications';
 import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
 import { RENEWAL_THRESHOLD_MS } from '@/lib/webhook-channel-policy';
+import { reportError } from '@/lib/report-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,6 +91,7 @@ async function runDriveWebhookRenewalJob(): Promise<NextResponse> {
           console.log(`✓ Successfully renewed Drive webhook: ${channel.channel_id} → ${result.channelId}`);
         } catch (error) {
           console.error('Failed to renew Drive webhook:', error);
+          reportError(error, { area: 'renew-drive-webhooks', extra: { channelId: channel.channel_id } });
           results.failed.push(channel.channel_id);
 
           // Send alert on failure
@@ -121,6 +123,7 @@ async function runDriveWebhookRenewalJob(): Promise<NextResponse> {
         console.log(`✓ Created missing Drive webhook: ${result.channelId}`);
       } catch (error) {
         console.error(`Failed to create missing Drive webhook for folder ${expected.folderId}:`, error);
+        reportError(error, { area: 'renew-drive-webhooks', extra: { folderId: expected.folderId } });
         results.failed.push(expected.folderId);
 
         await sendWebhookAlert({
@@ -148,6 +151,7 @@ async function runDriveWebhookRenewalJob(): Promise<NextResponse> {
     });
   } catch (error) {
     console.error('Error in Drive webhook renewal:', error);
+    reportError(error, { area: 'renew-drive-webhooks' });
 
     // Send alert about cron failure
     await sendWebhookAlert({

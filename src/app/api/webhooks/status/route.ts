@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getWebhookChannels, DbWebhookChannel } from '@/lib/db';
+import { getWebhookActivity, getWebhookChannels, DbWebhookChannel } from '@/lib/db';
 import { RENEWAL_THRESHOLD_MS, channelTargetKey } from '@/lib/webhook-channel-policy';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,9 @@ interface WebhookStatus {
 
 /**
  * GET /api/webhooks/status
- * Returns status of all registered webhooks with expiration info
+ * Returns status of all registered webhooks with expiration info, plus
+ * per-endpoint activity (last handshake / notification / rejection) so you
+ * can tell whether Google is actually delivering to each receiver
  * Requires WEBHOOK_SETUP_SECRET for authentication
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -31,7 +33,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const channels = await getWebhookChannels();
+    const [channels, activity] = await Promise.all([getWebhookChannels(), getWebhookActivity()]);
     const now = Date.now();
 
     const webhooks: WebhookStatus[] = channels.map((channel: DbWebhookChannel) => {
@@ -75,6 +77,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({
       webhooks,
+      activity,
       summary,
       timestamp: new Date().toISOString(),
     });

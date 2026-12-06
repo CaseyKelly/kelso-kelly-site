@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
-import { CRON_MONITORS, isVercelCronRequest, withCronMonitor } from './cron-monitor';
+import { CRON_MONITORS, isVercelCronRequest, syncTriggerFor, withCronMonitor } from './cron-monitor';
 
 vi.mock('@sentry/nextjs', () => ({
   withMonitor: vi.fn((_slug: string, callback: () => unknown) => callback()),
@@ -49,6 +49,13 @@ describe('isVercelCronRequest', () => {
   it('ignores other callers', () => {
     expect(isVercelCronRequest(new Request('http://localhost', { headers: { 'user-agent': 'curl/8.0' } }))).toBe(false);
     expect(isVercelCronRequest(new Request('http://localhost'))).toBe(false);
+  });
+});
+
+describe('syncTriggerFor', () => {
+  it("is 'cron' for a Vercel Cron request and 'manual' otherwise", () => {
+    expect(syncTriggerFor(cronRequest())).toBe('cron');
+    expect(syncTriggerFor(new Request('http://localhost'))).toBe('manual');
   });
 });
 

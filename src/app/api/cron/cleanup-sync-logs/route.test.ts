@@ -2,9 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET } from './route';
 import { cleanupOldSyncLogs } from '@/lib/db';
+import { reportError } from '@/lib/report-error';
 
 vi.mock('@/lib/db', () => ({
   cleanupOldSyncLogs: vi.fn(),
+}));
+vi.mock('@/lib/report-error', () => ({
+  reportError: vi.fn(),
 }));
 vi.mock('@sentry/nextjs', () => ({
   withMonitor: vi.fn((_slug: string, callback: () => unknown) => callback()),
@@ -42,5 +46,8 @@ describe('GET /api/cron/cleanup-sync-logs', () => {
     mockedCleanup.mockRejectedValue(new Error('db down'));
     const response = await GET(makeRequest());
     expect(response.status).toBe(500);
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'db down' }), {
+      area: 'cleanup-sync-logs',
+    });
   });
 });

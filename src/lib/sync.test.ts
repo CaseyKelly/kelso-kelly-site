@@ -19,6 +19,7 @@ import {
 } from './db';
 import { put, del } from '@vercel/blob';
 import { shouldSync } from './sync-throttle';
+import { reportError } from './report-error';
 
 vi.mock('./google-calendar', () => ({
   fetchAllCalendarEvents: vi.fn(),
@@ -65,6 +66,9 @@ vi.mock('@vercel/blob', () => ({
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
+vi.mock('./report-error', () => ({
+  reportError: vi.fn(),
+}));
 vi.mock('./sync-throttle', () => ({
   shouldSync: vi.fn(),
 }));
@@ -89,6 +93,7 @@ const mocked = {
   put: vi.mocked(put),
   del: vi.mocked(del),
   shouldSync: vi.mocked(shouldSync),
+  reportError: vi.mocked(reportError),
 };
 
 function makeEvent(id: string, overrides: Partial<Record<string, unknown>> = {}) {
@@ -131,7 +136,7 @@ describe('syncCalendarEvents', () => {
     mocked.fetchAllCalendarEvents.mockResolvedValue([]);
     mocked.getEventIds.mockResolvedValue(new Set());
 
-    await syncCalendarEvents(true);
+    await syncCalendarEvents({ force: true });
 
     expect(mocked.shouldSync).not.toHaveBeenCalled();
   });
@@ -224,6 +229,24 @@ describe('syncCalendarEvents', () => {
     expect(result.message).toContain('Calendar API down');
     expect(mocked.logSync).toHaveBeenCalledWith(expect.objectContaining({ sync_type: 'calendar', status: 'error' }));
   });
+
+  it('records what triggered the sync in the sync log', async () => {
+    mocked.fetchAllCalendarEvents.mockResolvedValue([]);
+
+    await syncCalendarEvents({ force: true, trigger: 'webhook' });
+
+    expect(mocked.logSync).toHaveBeenCalledWith(
+      expect.objectContaining({ sync_type: 'calendar', status: 'success', triggered_by: 'webhook' })
+    );
+  });
+
+  it('defaults the trigger to manual', async () => {
+    mocked.fetchAllCalendarEvents.mockRejectedValue(new Error('boom'));
+
+    await syncCalendarEvents();
+
+    expect(mocked.logSync).toHaveBeenCalledWith(expect.objectContaining({ status: 'error', triggered_by: 'manual' }));
+  });
 });
 
 describe('syncPhotos', () => {
@@ -310,6 +333,7 @@ describe('syncPhotos', () => {
     expect(result.details!.heicSkipped).toBe(1);
     expect(result.details!.errors).toBe(0);
     expect(result.success).toBe(true);
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it('counts a generic processing error and continues with the remaining files', async () => {
@@ -327,6 +351,22 @@ describe('syncPhotos', () => {
     expect(result.details!.errors).toBe(1);
     expect(result.details!.created).toBe(1);
     expect(result.success).toBe(false); // errorCount > 0
+  });
+
+  it('reports a per-file processing error to Sentry, even though the sync carries on', async () => {
+    mocked.listImageFilesInFolder.mockResolvedValue([driveFile('broken')]);
+    mocked.getPhotoImageDataByDriveId.mockResolvedValue(new Map());
+    mocked.downloadFile.mockResolvedValue(Buffer.from('bad'));
+    const error = new Error('sharp exploded');
+    mocked.optimizeImage.mockRejectedValue(error);
+
+    await syncPhotos({ trigger: 'cron' });
+
+    expect(mocked.reportError).toHaveBeenCalledWith(error, {
+      area: 'sync-photos',
+      tags: { trigger: 'cron', step: 'process-file' },
+      extra: { fileId: 'broken' },
+    });
   });
 
   it('updates metadata for all existing photos in one batch, without re-processing their images', async () => {
@@ -363,10 +403,15 @@ describe('syncPhotos', () => {
     );
     mocked.updatePhotosMetadata.mockRejectedValueOnce(new Error('db down'));
 
-    const result = await syncPhotos();
+    const result = await syncPhotos({ force: true, trigger: 'webhook' });
 
     expect(result.success).toBe(false);
     expect(result.details!.errors).toBe(2);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'db down' }), {
+      area: 'sync-photos',
+      tags: { trigger: 'webhook', step: 'update-metadata' },
+    });
   });
 
   it('deletes DB photos missing from Drive with no safety guard, even for a large proportion', async () => {
@@ -386,6 +431,23 @@ describe('syncPhotos', () => {
 
     expect(mocked.deletePhoto).toHaveBeenCalledTimes(4);
     expect(result.details!.deleted).toBe(4);
+  });
+
+  it('reports a failed photo deletion to Sentry and counts it as an error', async () => {
+    mocked.listImageFilesInFolder.mockResolvedValue([]);
+    mocked.getPhotoImageDataByDriveId.mockResolvedValue(
+      new Map([['p1', { optimized_url: 'https://blob.example.com/p1.webp', width: 1, height: 1 }]])
+    );
+    mocked.deletePhoto.mockRejectedValueOnce(new Error('db down'));
+
+    const result = await syncPhotos();
+
+    expect(result.details!.errors).toBe(1);
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'db down' }), {
+      area: 'sync-photos',
+      tags: { trigger: 'manual', step: 'delete-photo' },
+      extra: { photoId: 'p1' },
+    });
   });
 
   it('deletes the blob for each photo removed from Drive', async () => {

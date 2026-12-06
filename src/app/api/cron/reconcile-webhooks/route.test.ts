@@ -3,9 +3,13 @@ import { NextRequest } from 'next/server';
 import { GET } from './route';
 import { webhookChannels, type ReconcileReport } from '@/lib/webhook-channels';
 import { sendWebhookAlert } from '@/lib/notifications';
+import { reportError } from '@/lib/report-error';
 
 vi.mock('@/lib/webhook-channels', () => ({
   webhookChannels: { reconcile: vi.fn() },
+}));
+vi.mock('@/lib/report-error', () => ({
+  reportError: vi.fn(),
 }));
 vi.mock('@/lib/notifications', () => ({
   sendWebhookAlert: vi.fn(),
@@ -32,6 +36,7 @@ vi.mock('@sentry/nextjs', () => ({
 
 const mockedReconcile = vi.mocked(webhookChannels.reconcile);
 const mockedAlert = vi.mocked(sendWebhookAlert);
+const mockedReportError = vi.mocked(reportError);
 
 function report(overrides: Partial<ReconcileReport> = {}): ReconcileReport {
   const r = { ok: true, renewed: [], created: [], retired: [], failed: [], ...overrides };
@@ -47,6 +52,7 @@ function cronRequest(headers: Record<string, string> = {}) {
 beforeEach(() => {
   mockedReconcile.mockReset();
   mockedAlert.mockReset().mockResolvedValue(undefined);
+  mockedReportError.mockReset();
   checkIns.length = 0;
   delete process.env.CRON_SECRET;
 });
@@ -80,6 +86,10 @@ describe('GET /api/cron/reconcile-webhooks', () => {
     expect(json.success).toBe(false);
     expect(mockedAlert).toHaveBeenCalledWith(expect.objectContaining({ type: 'renewal_failed' }));
     expect(checkIns).toEqual([{ slug: 'reconcile-webhooks', status: 'error' }]);
+    expect(mockedReportError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'Webhook reconcile failed: Google 500' }),
+      { area: 'reconcile-webhooks', tags: { target: 'calendar' }, extra: { channelId: undefined } }
+    );
   });
 
   it('alerts about retired duplicates but still succeeds', async () => {
@@ -111,6 +121,9 @@ describe('GET /api/cron/reconcile-webhooks', () => {
 
     expect(response.status).toBe(500);
     expect(mockedAlert).toHaveBeenCalledWith(expect.objectContaining({ type: 'renewal_failed' }));
+    expect(mockedReportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'db down' }), {
+      area: 'reconcile-webhooks',
+    });
     expect(checkIns).toEqual([{ slug: 'reconcile-webhooks', status: 'error' }]);
   });
 });

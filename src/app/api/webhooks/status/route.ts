@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getWebhookActivity } from '@/lib/db';
 import { webhookChannels } from '@/lib/webhook-channels';
 
 export const dynamic = 'force-dynamic';
@@ -6,7 +7,9 @@ export const dynamic = 'force-dynamic';
 /**
  * GET /api/webhooks/status
  * Health of every webhook channel, judged by the same rules the reconcile cron
- * acts on. Requires WEBHOOK_SETUP_SECRET.
+ * acts on, plus per-endpoint activity (last handshake / notification /
+ * rejection) so you can tell whether Google is actually delivering to each
+ * receiver. Requires WEBHOOK_SETUP_SECRET.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const authHeader = request.headers.get('authorization');
@@ -18,7 +21,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   try {
     const now = Date.now();
-    const { channels, missingTargets, duplicatedTargets } = await webhookChannels.status();
+    const [{ channels, missingTargets, duplicatedTargets }, activity] = await Promise.all([
+      webhookChannels.status(),
+      getWebhookActivity(),
+    ]);
 
     const webhooks = channels.map((channel) => ({
       channel_id: channel.channelId,
@@ -38,6 +44,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({
       webhooks,
+      activity,
       summary: {
         total: webhooks.length,
         active: webhooks.filter((w) => w.status === 'active').length,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { webhookChannels, type ReconcileReport } from '@/lib/webhook-channels';
 import { sendWebhookAlert } from '@/lib/notifications';
 import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
+import { reportError } from '@/lib/report-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,15 @@ async function runReconcileJob(): Promise<NextResponse> {
     console.log(message, report);
 
     if (report.failed.length > 0) {
+      // The report carries reasons, not the original errors, so each one becomes
+      // its own Sentry issue tagged with the target it failed for
+      for (const failure of report.failed) {
+        reportError(new Error(`Webhook reconcile failed: ${failure.reason}`), {
+          area: 'reconcile-webhooks',
+          tags: failure.target ? { target: failure.target } : undefined,
+          extra: { channelId: failure.channelId },
+        });
+      }
       await sendWebhookAlert({
         type: 'renewal_failed',
         message: `Webhook reconcile: ${report.failed.length} failure(s)`,
@@ -52,6 +62,7 @@ async function runReconcileJob(): Promise<NextResponse> {
     return NextResponse.json({ success: report.ok, message, report });
   } catch (error) {
     console.error('Webhook reconcile failed:', error);
+    reportError(error, { area: 'reconcile-webhooks' });
     await sendWebhookAlert({
       type: 'renewal_failed',
       message: 'Webhook reconcile cron failed',

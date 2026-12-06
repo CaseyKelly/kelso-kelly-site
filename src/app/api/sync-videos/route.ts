@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { syncVideos } from '@/lib/sync';
-import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
+import { CRON_MONITORS, syncTriggerFor, withCronMonitor } from '@/lib/cron-monitor';
+import type { SyncTrigger } from '@/lib/db';
+import { reportError } from '@/lib/report-error';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // 60 seconds max execution time
@@ -23,13 +25,14 @@ export async function POST(request: NextRequest) {
 
     console.log('Manual video sync triggered', force ? '(forced)' : '');
 
-    const result = await syncVideos(force);
+    const result = await syncVideos({ force });
 
     return NextResponse.json(result, {
       status: result.success ? 200 : 500,
     });
   } catch (error) {
     console.error('Error in sync-videos API:', error);
+    reportError(error, { area: 'sync-videos' });
     return NextResponse.json({ success: false, message: `${error}` }, { status: 500 });
   }
 }
@@ -45,20 +48,21 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  return withCronMonitor(request, CRON_MONITORS['/api/sync-videos'], runVideoSyncJob);
+  return withCronMonitor(request, CRON_MONITORS['/api/sync-videos'], () => runVideoSyncJob(syncTriggerFor(request)));
 }
 
-async function runVideoSyncJob(): Promise<NextResponse> {
+async function runVideoSyncJob(trigger: SyncTrigger): Promise<NextResponse> {
   try {
     console.log('Video sync triggered via GET (cron or manual)');
 
-    const result = await syncVideos();
+    const result = await syncVideos({ trigger });
 
     return NextResponse.json(result, {
       status: result.success ? 200 : 500,
     });
   } catch (error) {
     console.error('Error in sync-videos GET:', error);
+    reportError(error, { area: 'sync-videos' });
     return NextResponse.json({ success: false, message: `${error}` }, { status: 500 });
   }
 }

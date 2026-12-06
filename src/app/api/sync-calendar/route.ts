@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { syncCalendarEvents } from '@/lib/sync';
-import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
+import { CRON_MONITORS, syncTriggerFor, withCronMonitor } from '@/lib/cron-monitor';
+import type { SyncTrigger } from '@/lib/db';
+import { reportError } from '@/lib/report-error';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // 60 seconds max execution time
@@ -26,6 +28,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Error in sync-calendar API:', error);
+    reportError(error, { area: 'sync-calendar' });
     return NextResponse.json({ success: false, message: `${error}` }, { status: 500 });
   }
 }
@@ -41,20 +44,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  return withCronMonitor(request, CRON_MONITORS['/api/sync-calendar'], runCalendarSyncJob);
+  return withCronMonitor(request, CRON_MONITORS['/api/sync-calendar'], () =>
+    runCalendarSyncJob(syncTriggerFor(request))
+  );
 }
 
-async function runCalendarSyncJob(): Promise<NextResponse> {
+async function runCalendarSyncJob(trigger: SyncTrigger): Promise<NextResponse> {
   try {
     console.log('Calendar sync triggered via GET (cron or manual)');
 
-    const result = await syncCalendarEvents();
+    const result = await syncCalendarEvents({ trigger });
 
     return NextResponse.json(result, {
       status: result.success ? 200 : 500,
     });
   } catch (error) {
     console.error('Error in sync-calendar GET:', error);
+    reportError(error, { area: 'sync-calendar' });
     return NextResponse.json({ success: false, message: `${error}` }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cleanupOldSyncLogs } from '@/lib/db';
 import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
+import { reportError } from '@/lib/report-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,7 @@ async function runCleanupJob(): Promise<NextResponse> {
     return NextResponse.json({ success: true, syncLogsDeleted: deleted });
   } catch (error) {
     console.error('Sync log cleanup failed:', error);
+    reportError(error, { area: 'cleanup-sync-logs' });
     return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
   }
 }

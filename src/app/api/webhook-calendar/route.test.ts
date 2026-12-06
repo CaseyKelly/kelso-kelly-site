@@ -1,9 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST } from './route';
+import { recordWebhookActivity } from '@/lib/db';
+import { channelToken } from '@/lib/webhook-token';
 import { webhookChannels } from '@/lib/webhook-channels';
 import { syncCalendarEvents } from '@/lib/sync';
 
+vi.mock('@/lib/db', () => ({
+  recordWebhookActivity: vi.fn(),
+}));
 vi.mock('@/lib/webhook-channels', () => ({
   webhookChannels: { verify: vi.fn() },
 }));
@@ -14,9 +19,15 @@ vi.mock('@/lib/sync', () => ({
 const mockedSync = vi.mocked(syncCalendarEvents);
 
 const mockedVerify = vi.mocked(webhookChannels.verify);
+const mockedRecordActivity = vi.mocked(recordWebhookActivity);
 
 // Headers Google sends on every notification for a channel we created
 const CHANNEL_HEADERS = { 'x-goog-channel-id': 'channel-1', 'x-goog-resource-id': 'resource-1' };
+
+// Google's handshake for a new channel, carrying the token we gave it in watch()
+function syncHeaders(): Record<string, string> {
+  return { 'x-goog-resource-state': 'sync', 'x-goog-channel-token': channelToken('channel-1') };
+}
 
 function makeRequest(headers: Record<string, string>) {
   return new NextRequest('http://localhost/api/webhook-calendar', {
@@ -26,13 +37,15 @@ function makeRequest(headers: Record<string, string>) {
 }
 
 beforeEach(() => {
+  vi.stubEnv('GOOGLE_PRIVATE_KEY', 'test-private-key');
   mockedVerify.mockReset().mockResolvedValue(true);
+  mockedRecordActivity.mockReset().mockResolvedValue(undefined);
   mockedSync.mockReset();
 });
 
 describe('POST /api/webhook-calendar', () => {
   it('acknowledges a sync-confirmation message without triggering a sync', async () => {
-    const response = await POST(makeRequest({ 'x-goog-resource-state': 'sync' }));
+    const response = await POST(makeRequest(syncHeaders()));
     const json = await response.json();
     expect(response.status).toBe(200);
     expect(json).toEqual({ received: true });
@@ -43,7 +56,7 @@ describe('POST /api/webhook-calendar', () => {
     mockedSync.mockResolvedValue({ success: true, message: 'synced', details: { created: 1 } });
     const response = await POST(makeRequest({ 'x-goog-resource-state': 'exists' }));
     const json = await response.json();
-    expect(mockedSync).toHaveBeenCalledWith(true);
+    expect(mockedSync).toHaveBeenCalledWith({ force: true, trigger: 'webhook' });
     expect(response.status).toBe(200);
     expect(json.synced).toBe(true);
   });
@@ -81,5 +94,37 @@ describe('POST /api/webhook-calendar', () => {
     const response = await POST(makeRequest({ 'x-goog-resource-state': 'exists' }));
     expect(response.status).toBe(403);
     expect(mockedSync).not.toHaveBeenCalled();
+  });
+
+  describe('activity tracking', () => {
+    it('records the handshake for a sync-confirmation message', async () => {
+      await POST(makeRequest(syncHeaders()));
+      expect(mockedRecordActivity).toHaveBeenCalledExactlyOnceWith('webhook-calendar', 'handshake');
+    });
+
+    it('rejects a sync message without a valid channel token and records no handshake', async () => {
+      for (const token of [undefined, 'forged', channelToken('another-channel')]) {
+        mockedRecordActivity.mockClear();
+        const headers: Record<string, string> = { 'x-goog-resource-state': 'sync' };
+        if (token) headers['x-goog-channel-token'] = token;
+
+        const response = await POST(makeRequest(headers));
+
+        expect(response.status).toBe(403);
+        expect(mockedRecordActivity).toHaveBeenCalledExactlyOnceWith('webhook-calendar', 'rejected');
+      }
+    });
+
+    it('records a verified change notification', async () => {
+      mockedSync.mockResolvedValue({ success: true, message: 'synced' });
+      await POST(makeRequest({ 'x-goog-resource-state': 'exists' }));
+      expect(mockedRecordActivity).toHaveBeenCalledExactlyOnceWith('webhook-calendar', 'notification');
+    });
+
+    it('records a rejection for an unknown channel', async () => {
+      mockedVerify.mockResolvedValue(false);
+      await POST(makeRequest({ 'x-goog-resource-state': 'exists' }));
+      expect(mockedRecordActivity).toHaveBeenCalledExactlyOnceWith('webhook-calendar', 'rejected');
+    });
   });
 });

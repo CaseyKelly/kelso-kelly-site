@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { webhookChannels } from '@/lib/webhook-channels';
+import { checkWebhookDelivery } from '@/lib/webhook-delivery';
 import { triggerYoutubeSyncWorkflow } from '@/lib/github-actions';
 import { sendWebhookAlert } from '@/lib/notifications';
+import { reportError } from '@/lib/report-error';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 15; // Only needs to fire a GitHub API call, not do the upload itself
@@ -23,12 +24,14 @@ export async function POST(request: NextRequest) {
 
     console.log('Drive videos webhook received:', { resourceState, channelId, resourceId });
 
-    if (resourceState === 'sync') {
+    const delivery = await checkWebhookDelivery(request, 'webhook-drive-videos', 'videos');
+
+    // Sync message - just acknowledge
+    if (delivery === 'handshake') {
       return NextResponse.json({ received: true });
     }
 
-    if (!(await webhookChannels.verify(request.headers, 'videos'))) {
-      console.warn('Drive videos webhook rejected: unknown channel', { channelId, resourceId });
+    if (delivery === 'rejected') {
       return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
     }
 
@@ -39,6 +42,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ received: true, dispatched: true });
       } catch (error) {
         console.error('Failed to trigger YouTube sync workflow:', error);
+        reportError(error, { area: 'webhook-drive-videos' });
 
         await sendWebhookAlert({
           type: 'renewal_failed',
@@ -54,6 +58,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error('Error processing drive videos webhook:', error);
+    reportError(error, { area: 'webhook-drive-videos' });
     return NextResponse.json({ received: true, error: `${error}` });
   }
 }

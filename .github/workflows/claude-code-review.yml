@@ -99,17 +99,19 @@ jobs:
 
             - Fixed point: `origin/${{ github.event.pull_request.base.ref }}`
               (diff with `git diff origin/${{ github.event.pull_request.base.ref }}...HEAD`).
-            - Issue tracker: GitHub issues on this repo. There is no
-              `docs/agents/issue-tracker.md`; don't mention it. Read issues
-              with `gh issue view <n> --comments`.
+            - Issue tracker: GitHub issues on this repo, as described in
+              `docs/agents/issue-tracker.md`. Read issues with
+              `gh issue view <n> --comments`.
             - Spec: the PR title and description (`gh pr view ${{ github.event.pull_request.number }}`)
               plus any issues they or the commit messages reference. If none
               of those state what the change is meant to do, skip the Spec
               axis and say "no spec available".
-            - Standards sources: `CLAUDE.md`, `AGENTS.md` and `README.md`.
-              There is no `CONTEXT.md` or `docs/adr/`; don't mention them.
-              Skip anything ESLint, Prettier or `tsc` enforce
-              (`npm run lint`, `npm run format:check`, `npm run typecheck`).
+            - Standards sources: `CLAUDE.md`, `AGENTS.md`, `README.md`, the
+              docs under `docs/`, and `CONTEXT.md` (the domain glossary) and
+              ADRs under `docs/adr/` if they exist (they're created lazily;
+              don't flag their absence). Skip anything ESLint, Prettier or
+              `tsc` enforce (`npm run lint`, `npm run format:check`,
+              `npm run typecheck`).
 
             When the skill's report is ready, post it as one PR comment:
             write it to `claude-review.md` with the Write tool, then run

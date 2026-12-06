@@ -46,7 +46,7 @@ describe('POST /api/webhook-calendar', () => {
     mockedSync.mockResolvedValue({ success: true, message: 'synced', details: { created: 1 } });
     const response = await POST(makeRequest({ 'x-goog-resource-state': 'exists' }));
     const json = await response.json();
-    expect(mockedSync).toHaveBeenCalledWith(true, 'webhook');
+    expect(mockedSync).toHaveBeenCalledWith({ force: true, trigger: 'webhook' });
     expect(response.status).toBe(200);
     expect(json.synced).toBe(true);
   });
@@ -100,6 +100,13 @@ describe('POST /api/webhook-calendar', () => {
     it('records the handshake for a sync-confirmation message', async () => {
       await POST(makeRequest({ 'x-goog-resource-state': 'sync' }));
       expect(mockedRecordActivity).toHaveBeenCalledExactlyOnceWith('webhook-calendar', 'handshake');
+    });
+
+    it('does not record a handshake for an unknown channel', async () => {
+      mockedIsKnownChannel.mockResolvedValue(false);
+      const response = await POST(makeRequest({ 'x-goog-resource-state': 'sync' }));
+      expect(response.status).toBe(200);
+      expect(mockedRecordActivity).not.toHaveBeenCalled();
     });
 
     it('records a verified change notification', async () => {

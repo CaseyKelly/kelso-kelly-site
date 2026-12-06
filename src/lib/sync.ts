@@ -21,6 +21,13 @@ import { revalidatePath } from 'next/cache';
 import { shouldSync } from './sync-throttle';
 import { reportError } from './report-error';
 
+export interface SyncOptions {
+  /** Bypass the "synced very recently" throttle (webhooks and explicit requests) */
+  force?: boolean;
+  /** What started this sync, recorded in sync_log.triggered_by. Defaults to 'manual'. */
+  trigger?: SyncTrigger;
+}
+
 export interface SyncResult {
   success: boolean;
   message: string;
@@ -29,10 +36,8 @@ export interface SyncResult {
 
 /**
  * Sync events from Google Calendar to database
- * @param force - If true, bypass throttling (used by webhooks)
- * @param trigger - What started this sync, recorded in sync_log
  */
-export async function syncCalendarEvents(force = false, trigger: SyncTrigger = 'manual'): Promise<SyncResult> {
+export async function syncCalendarEvents({ force = false, trigger = 'manual' }: SyncOptions = {}): Promise<SyncResult> {
   // Throttle: Don't sync if synced within last 2 minutes (unless forced)
   if (!force && !(await shouldSync('calendar', 2 * 60 * 1000))) {
     return {
@@ -162,10 +167,8 @@ export async function syncCalendarEvents(force = false, trigger: SyncTrigger = '
  * Sync photos from Google Drive to database
  * Looks for photos directly in the main folder
  * All photos will be assigned the 'performance' category by default
- * @param force - If true, bypass throttling (used by webhooks)
- * @param trigger - What started this sync, recorded in sync_log
  */
-export async function syncPhotos(force = false, trigger: SyncTrigger = 'manual'): Promise<SyncResult> {
+export async function syncPhotos({ force = false, trigger = 'manual' }: SyncOptions = {}): Promise<SyncResult> {
   // Throttle: Don't sync if synced within last 5 minutes (unless forced)
   if (!force && !(await shouldSync('photos', 5 * 60 * 1000))) {
     return {
@@ -252,6 +255,7 @@ export async function syncPhotos(force = false, trigger: SyncTrigger = 'manual')
     } catch (error) {
       errorCount += existingFileUpdates.length;
       console.error('✗ Error updating existing photo metadata:', error);
+      reportError(error, { area: 'sync-photos', tags: { trigger, step: 'update-metadata' } });
     }
 
     for (let i = 0; i < files.length; i++) {
@@ -319,6 +323,11 @@ export async function syncPhotos(force = false, trigger: SyncTrigger = 'manual')
         } else {
           errorCount++;
           console.error(`✗ Error processing ${file.name}:`, error);
+          reportError(error, {
+            area: 'sync-photos',
+            tags: { trigger, step: 'process-file' },
+            extra: { fileId: file.id },
+          });
         }
         // Continue with next file regardless
       }
@@ -347,6 +356,11 @@ export async function syncPhotos(force = false, trigger: SyncTrigger = 'manual')
         } catch (error) {
           errorCount++;
           console.error(`✗ Error deleting photo ${dbPhotoId}:`, error);
+          reportError(error, {
+            area: 'sync-photos',
+            tags: { trigger, step: 'delete-photo' },
+            extra: { photoId: dbPhotoId },
+          });
         }
       }
     }
@@ -416,10 +430,8 @@ export async function syncPhotos(force = false, trigger: SyncTrigger = 'manual')
 
 /**
  * Sync videos from Google Sheet to database
- * @param force - If true, bypass throttling (used by webhooks)
- * @param trigger - What started this sync, recorded in sync_log
  */
-export async function syncVideos(force = false, trigger: SyncTrigger = 'manual'): Promise<SyncResult> {
+export async function syncVideos({ force = false, trigger = 'manual' }: SyncOptions = {}): Promise<SyncResult> {
   // Throttle: Don't sync if synced within last 3 minutes (unless forced)
   if (!force && !(await shouldSync('videos', 3 * 60 * 1000))) {
     return {

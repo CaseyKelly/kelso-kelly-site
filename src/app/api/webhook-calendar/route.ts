@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isKnownWebhookChannel, recordWebhookActivity } from '@/lib/db';
+import { checkWebhookDelivery } from '@/lib/webhook-delivery';
 import { reportError } from '@/lib/report-error';
 import { syncCalendarEvents } from '@/lib/sync';
 
@@ -26,20 +26,17 @@ export async function POST(request: NextRequest) {
       resourceId,
     });
 
+    const delivery = await checkWebhookDelivery(request, 'webhook-calendar', 'calendar');
+
     // Sync message - just acknowledge
-    if (resourceState === 'sync') {
+    if (delivery === 'handshake') {
       console.log('Calendar webhook sync message received');
-      await recordWebhookActivity('webhook-calendar', 'handshake');
       return NextResponse.json({ received: true });
     }
 
-    if (!channelId || !resourceId || !(await isKnownWebhookChannel(channelId, resourceId, 'calendar'))) {
-      console.warn('Calendar webhook rejected: unknown channel', { channelId, resourceId });
-      await recordWebhookActivity('webhook-calendar', 'rejected');
+    if (delivery === 'rejected') {
       return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
     }
-
-    await recordWebhookActivity('webhook-calendar', 'notification');
 
     // Actual change notification - trigger sync
     if (resourceState === 'exists' || resourceState === 'not_exists') {
@@ -49,7 +46,7 @@ export async function POST(request: NextRequest) {
       try {
         // Wait for sync to complete before responding (force=true bypasses throttling)
         const syncStartTime = Date.now();
-        const result = await syncCalendarEvents(true, 'webhook');
+        const result = await syncCalendarEvents({ force: true, trigger: 'webhook' });
         const syncDuration = Date.now() - syncStartTime;
 
         console.log(`Calendar sync completed in ${syncDuration}ms:`, result);

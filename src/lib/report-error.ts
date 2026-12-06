@@ -1,8 +1,22 @@
 import * as Sentry from '@sentry/nextjs';
 
+import type { WebhookEndpoint } from '@/lib/db';
+
+/**
+ * The job or route that failed, sent as Sentry's `area` tag. A fixed list so a
+ * typo can't split one area's issues across two tag values.
+ */
+export type ReportArea =
+  | 'sync-calendar'
+  | 'sync-photos'
+  | 'sync-videos'
+  | WebhookEndpoint
+  | 'renew-webhooks'
+  | 'renew-drive-webhooks'
+  | 'contact';
+
 export interface ReportErrorContext {
-  /** Which job or route failed, e.g. 'sync-calendar' or 'webhook-drive'. Sent as the `area` tag. */
-  area: string;
+  area: ReportArea;
   /** Extra low-cardinality tags to filter on in Sentry */
   tags?: Record<string, string>;
   /** Extra detail attached to the event (not indexed) */

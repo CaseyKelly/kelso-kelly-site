@@ -1,5 +1,7 @@
 import * as Sentry from '@sentry/nextjs';
 
+import type { SyncTrigger } from '@/lib/db';
+
 /**
  * Sentry Cron Monitoring for the jobs in vercel.json.
  *
@@ -60,6 +62,11 @@ export const CRON_MONITORS = {
  */
 export function isVercelCronRequest(request: Request): boolean {
   return (request.headers.get('user-agent') ?? '').toLowerCase().startsWith('vercel-cron');
+}
+
+/** The sync_log trigger for a request to a sync route: 'cron' for Vercel Cron, otherwise 'manual' */
+export function syncTriggerFor(request: Request): SyncTrigger {
+  return isVercelCronRequest(request) ? 'cron' : 'manual';
 }
 
 /** A 2xx response whose JSON body doesn't report `success: false` */

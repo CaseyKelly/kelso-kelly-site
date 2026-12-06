@@ -52,7 +52,7 @@ describe('POST /api/webhook-drive', () => {
     async (resourceState) => {
       mockedSync.mockResolvedValue({ success: true, message: 'synced' });
       const response = await POST(makeRequest({ 'x-goog-resource-state': resourceState }));
-      expect(mockedSync).toHaveBeenCalledWith(true, 'webhook');
+      expect(mockedSync).toHaveBeenCalledWith({ force: true, trigger: 'webhook' });
       expect(response.status).toBe(200);
     }
   );
@@ -105,6 +105,13 @@ describe('POST /api/webhook-drive', () => {
     it('records the handshake for a sync-confirmation message', async () => {
       await POST(makeRequest({ 'x-goog-resource-state': 'sync' }));
       expect(mockedRecordActivity).toHaveBeenCalledExactlyOnceWith('webhook-drive', 'handshake');
+    });
+
+    it('does not record a handshake for an unknown channel', async () => {
+      mockedIsKnownChannel.mockResolvedValue(false);
+      const response = await POST(makeRequest({ 'x-goog-resource-state': 'sync' }));
+      expect(response.status).toBe(200);
+      expect(mockedRecordActivity).not.toHaveBeenCalled();
     });
 
     it('records a verified change notification', async () => {

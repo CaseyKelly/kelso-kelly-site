@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { syncPhotos } from '@/lib/sync';
-import { CRON_MONITORS, isVercelCronRequest, withCronMonitor } from '@/lib/cron-monitor';
+import { CRON_MONITORS, syncTriggerFor, withCronMonitor } from '@/lib/cron-monitor';
 import type { SyncTrigger } from '@/lib/db';
+import { reportError } from '@/lib/report-error';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes max execution time (photos can take longer)
@@ -27,6 +28,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Error in sync-photos API:', error);
+    reportError(error, { area: 'sync-photos' });
     return NextResponse.json({ success: false, message: `${error}` }, { status: 500 });
   }
 }
@@ -42,22 +44,21 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  return withCronMonitor(request, CRON_MONITORS['/api/sync-photos'], () =>
-    runPhotoSyncJob(isVercelCronRequest(request) ? 'cron' : 'manual')
-  );
+  return withCronMonitor(request, CRON_MONITORS['/api/sync-photos'], () => runPhotoSyncJob(syncTriggerFor(request)));
 }
 
 async function runPhotoSyncJob(trigger: SyncTrigger): Promise<NextResponse> {
   try {
     console.log('Photo sync triggered via GET (cron or manual)');
 
-    const result = await syncPhotos(false, trigger);
+    const result = await syncPhotos({ trigger });
 
     return NextResponse.json(result, {
       status: result.success ? 200 : 500,
     });
   } catch (error) {
     console.error('Error in sync-photos GET:', error);
+    reportError(error, { area: 'sync-photos' });
     return NextResponse.json({ success: false, message: `${error}` }, { status: 500 });
   }
 }

@@ -115,6 +115,13 @@ describe('POST /api/webhook-drive-videos', () => {
       expect(mockedRecordActivity).toHaveBeenCalledExactlyOnceWith('webhook-drive-videos', 'handshake');
     });
 
+    it('does not record a handshake for an unknown channel', async () => {
+      mockedIsKnownChannel.mockResolvedValue(false);
+      const response = await POST(makeRequest({ 'x-goog-resource-state': 'sync' }));
+      expect(response.status).toBe(200);
+      expect(mockedRecordActivity).not.toHaveBeenCalled();
+    });
+
     it('records a verified change notification', async () => {
       mockedTrigger.mockResolvedValue(undefined);
       await POST(makeRequest({ 'x-goog-resource-state': 'update' }));

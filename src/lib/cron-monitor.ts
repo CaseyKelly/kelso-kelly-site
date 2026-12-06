@@ -21,17 +21,17 @@ export interface CronMonitorConfig {
 // Vercel Pro runs crons within the scheduled minute, so a few minutes of
 // margin is enough. maxRuntime is comfortably above each route's maxDuration.
 export const CRON_MONITORS = {
-  '/api/cron/renew-webhooks': {
-    slug: 'renew-webhooks',
-    schedule: '0 0 * * *',
-    checkinMargin: 5,
-    maxRuntime: 10,
-  },
-  '/api/cron/renew-drive-webhooks': {
-    slug: 'renew-drive-webhooks',
+  '/api/cron/reconcile-webhooks': {
+    slug: 'reconcile-webhooks',
     schedule: '0 */12 * * *',
     checkinMargin: 5,
     maxRuntime: 10,
+  },
+  '/api/cron/cleanup-sync-logs': {
+    slug: 'cleanup-sync-logs',
+    schedule: '0 0 * * *',
+    checkinMargin: 5,
+    maxRuntime: 5,
   },
   '/api/sync-calendar': {
     slug: 'sync-calendar',

@@ -331,8 +331,8 @@ export const maxDuration = 60; // Max execution time
 
 Configured in `vercel.json`:
 
-- Renew webhooks: Daily at 00:00 UTC
-- Renew Drive webhooks (and recreate missing ones): Every 12 hours
+- Reconcile webhook channels (renew, create missing, retire stale): Every 12 hours
+- Clean up old sync logs: Daily at 00:00 UTC
 - Sync calendar: Every 2 hours
 - Sync photos: Every 6 hours
 - Sync videos: Every 4 hours

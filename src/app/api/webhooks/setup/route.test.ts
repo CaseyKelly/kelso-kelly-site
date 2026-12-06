@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, POST } from './route';
-import { initializeWebhooks } from '@/lib/webhooks';
+import { webhookChannels } from '@/lib/webhook-channels';
 
-vi.mock('@/lib/webhooks', () => ({
-  initializeWebhooks: vi.fn(),
+vi.mock('@/lib/webhook-channels', () => ({
+  webhookChannels: { reconcile: vi.fn() },
 }));
 
-const mockedInit = vi.mocked(initializeWebhooks);
+const mockedInit = vi.mocked(webhookChannels.reconcile);
 
 function makeRequest(headers: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/webhooks/setup', { method: 'POST', headers });
@@ -37,16 +37,10 @@ describe('POST /api/webhooks/setup', () => {
 
   it('runs with a matching WEBHOOK_SETUP_SECRET bearer token', async () => {
     process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
-    mockedInit.mockResolvedValue({
-      calendar: {},
-      drivePhotos: {},
-      driveVideos: null,
-      cleanup: { stopped: 0, failed: 0, deleted: 0 },
-      errors: [],
-    });
+    mockedInit.mockResolvedValue({ ok: true, renewed: [], created: [], retired: [], failed: [] });
     const response = await POST(makeRequest({ authorization: 'Bearer super-secret' }));
     expect(response.status).toBe(200);
-    expect(mockedInit).toHaveBeenCalledWith('https://kelso-kelly-site.vercel.app');
+    expect(mockedInit).toHaveBeenCalled();
   });
 
   it('rejects a missing/incorrect bearer token when WEBHOOK_SETUP_SECRET is configured', async () => {
@@ -58,33 +52,27 @@ describe('POST /api/webhooks/setup', () => {
 
   it('accepts REVALIDATE_SECRET as a fallback when WEBHOOK_SETUP_SECRET is unset', async () => {
     process.env.REVALIDATE_SECRET = 'other-secret';
-    mockedInit.mockResolvedValue({
-      calendar: {},
-      drivePhotos: {},
-      driveVideos: null,
-      cleanup: { stopped: 0, failed: 0, deleted: 0 },
-      errors: [],
-    });
+    mockedInit.mockResolvedValue({ ok: true, renewed: [], created: [], retired: [], failed: [] });
     const response = await POST(makeRequest({ authorization: 'Bearer other-secret' }));
     expect(response.status).toBe(200);
   });
 
-  it('reports success:false when initializeWebhooks collects errors', async () => {
+  it('reports success:false when reconcile reports failures', async () => {
     process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
     mockedInit.mockResolvedValue({
-      calendar: null,
-      drivePhotos: {},
-      driveVideos: null,
-      cleanup: { stopped: 0, failed: 0, deleted: 0 },
-      errors: ['Calendar: boom'],
+      ok: false,
+      renewed: [],
+      created: [],
+      retired: [],
+      failed: [{ target: 'calendar' as const, reason: 'boom' }],
     });
     const response = await POST(makeRequest({ authorization: 'Bearer super-secret' }));
     const json = await response.json();
     expect(json.success).toBe(false);
-    expect(json.message).toContain('Some webhooks failed');
+    expect(json.message).toContain('1 webhook channel(s) failed');
   });
 
-  it('returns 500 when initializeWebhooks throws', async () => {
+  it('returns 500 when reconcile throws', async () => {
     process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
     mockedInit.mockRejectedValue(new Error('unexpected'));
     const response = await POST(makeRequest({ authorization: 'Bearer super-secret' }));

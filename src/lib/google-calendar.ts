@@ -214,8 +214,12 @@ export async function fetchAllCalendarEvents(maxResults = 100): Promise<Calendar
  * Set up a webhook watch for calendar changes
  * Google Calendar push notifications require a publicly accessible HTTPS endpoint
  */
-export async function watchCalendar(webhookUrl: string, channelId: string) {
-  if (!process.env.GOOGLE_CALENDAR_ID) {
+export async function watchCalendar(
+  webhookUrl: string,
+  channelId: string,
+  calendarId: string | undefined = process.env.GOOGLE_CALENDAR_ID
+): Promise<{ channelId: string; resourceId: string; expiration: number }> {
+  if (!calendarId) {
     throw new Error('GOOGLE_CALENDAR_ID not configured');
   }
 
@@ -226,7 +230,7 @@ export async function watchCalendar(webhookUrl: string, channelId: string) {
     const expiration = Date.now() + 7 * 24 * 60 * 60 * 1000;
 
     const response = await calendar.events.watch({
-      calendarId: process.env.GOOGLE_CALENDAR_ID,
+      calendarId,
       requestBody: {
         id: channelId,
         type: 'web_hook',

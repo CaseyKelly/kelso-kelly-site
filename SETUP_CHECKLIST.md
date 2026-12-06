@@ -242,7 +242,7 @@ GOOGLE_VIDEOS_SHEET_ID="spreadsheet-id-from-sheets"
 BLOB_READ_WRITE_TOKEN="vercel_blob_..."
 
 # Site URL (update after deployment)
-NEXT_PUBLIC_SITE_URL="https://your-site.vercel.app"
+SITE_URL="https://your-site.vercel.app"
 
 # Optional: Security secrets (generate random strings)
 REVALIDATE_SECRET="your-random-secret-here"
@@ -269,7 +269,7 @@ CRON_SECRET="your-random-secret-here"
 
 ### 8.2 Update Site URL
 
-- [ ] Update `NEXT_PUBLIC_SITE_URL` in Vercel env vars with your actual URL
+- [ ] Set `SITE_URL` in Vercel env vars to your actual URL (webhook notifications go there; defaults to https://kelso-kelly-site.vercel.app)
 - [ ] Redeploy
 
 ### 8.3 Run Initial Syncs
@@ -341,7 +341,7 @@ curl -X POST https://kelso-kelly-site.vercel.app/api/webhooks/setup \
 | Photos Folder ID      | `GOOGLE_DRIVE_PHOTOS_FOLDER_ID` | Google Drive URL         |
 | Videos Sheet ID       | `GOOGLE_VIDEOS_SHEET_ID`        | Google Sheets URL        |
 | Blob Token            | `BLOB_READ_WRITE_TOKEN`         | Vercel Dashboard         |
-| Site URL              | `NEXT_PUBLIC_SITE_URL`          | After Vercel deployment  |
+| Site URL              | `SITE_URL`                      | After Vercel deployment  |
 
 ---
 

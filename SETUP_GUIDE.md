@@ -242,8 +242,8 @@ GOOGLE_VIDEOS_SHEET_ID="spreadsheet-id-from-sheets"
 # Vercel Blob Storage (get from Vercel dashboard)
 BLOB_READ_WRITE_TOKEN="vercel_blob_..."
 
-# Site URL (for webhooks)
-NEXT_PUBLIC_SITE_URL="https://your-site.vercel.app"
+# Public base URL Google sends webhook notifications to (optional; defaults to https://kelso-kelly-site.vercel.app)
+SITE_URL="https://your-site.vercel.app"
 
 # Optional: Secrets for API security
 REVALIDATE_SECRET="your-random-secret-here"
@@ -333,10 +333,10 @@ POST /api/sync-videos
 ```
 
 **Webhook Management:**
-Webhooks auto-renew via cron job, but you can manually renew:
+Webhooks auto-renew via cron job every 12 hours, but you can reconcile them immediately:
 
 ```bash
-GET /api/cron/renew-webhooks
+POST /api/webhooks/setup
 ```
 
 **Check Sync Logs:**
@@ -403,7 +403,7 @@ SELECT * FROM sync_log ORDER BY synced_at DESC LIMIT 10;
 
 ### Webhooks Expired
 
-Webhooks auto-renew daily via cron job. If they expire:
+Webhooks auto-renew every 12 hours via cron job. To fix them immediately:
 
 ```bash
 POST /api/webhooks/setup
@@ -422,7 +422,7 @@ POST /api/webhooks/setup
 ### Regular Tasks
 
 - **None!** The system is fully automated.
-- Cron job renews webhooks daily
+- Cron job renews webhooks every 12 hours
 - Syncs happen automatically via webhooks
 
 ### Optional Tasks

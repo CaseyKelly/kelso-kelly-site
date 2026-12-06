@@ -273,3 +273,17 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 - `db/schema.sql` - PostgreSQL database schema
 - `scripts/sync-drive-videos-to-youtube.js` - Uploads new Drive videos to YouTube, appends to the Videos sheet (run via GitHub Actions, not Vercel)
 - `scripts/get-youtube-refresh-token.js` - One-time local script to obtain the YouTube OAuth refresh token
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in GitHub Issues (CaseyKelly/kelso-kelly-site) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root (created lazily). See `docs/agents/domain.md`.

@@ -1,16 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getWebhookChannels, DbWebhookChannel } from '@/lib/db';
+import { RENEWAL_THRESHOLD_MS, channelTargetKey } from '@/lib/webhook-channel-policy';
 
 export const dynamic = 'force-dynamic';
-
-// Must match the renewal thresholds the crons actually use, so "expiring_soon"
-// means "the next cron run will renew this": calendar channels (7-day lifetime)
-// renew below 24h left in /api/cron/renew-webhooks; Drive channels (24h lifetime)
-// renew below 18h left in /api/cron/renew-drive-webhooks.
-const RENEWAL_THRESHOLD_MS: Record<DbWebhookChannel['resource_type'], number> = {
-  calendar: 24 * 60 * 60 * 1000,
-  drive: 18 * 60 * 60 * 1000,
-};
 
 interface WebhookStatus {
   channel_id: string;
@@ -52,7 +44,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         channel_id: channel.channel_id,
         resource_type: channel.resource_type,
         resource_id: channel.resource_id,
-        folder_id: channel.folder_id ?? null,
+        folder_id: channel.folder_id,
         expiration,
         expires_at: new Date(expiration).toISOString(),
         time_until_expiration: formatTimeUntil(timeUntil),
@@ -61,13 +53,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       };
     });
 
-    // Detect duplicates: two channels watching the same thing. Drive channels
-    // watch different folders (photos, videos), so a Drive duplicate is the same
-    // folder - keying on resource_type alone flags the normal photos + videos
-    // pair. Same key as the duplicate cleanup in /api/cron/renew-webhooks.
+    // Detect duplicates: two channels watching the same target (same key the
+    // duplicate cleanup in /api/cron/renew-webhooks uses)
     const countsByTarget = new Map<string, number>();
-    for (const webhook of webhooks) {
-      const key = webhook.folder_id ? `${webhook.resource_type}:${webhook.folder_id}` : webhook.resource_type;
+    for (const channel of channels) {
+      const key = channelTargetKey(channel);
       countsByTarget.set(key, (countsByTarget.get(key) ?? 0) + 1);
     }
 

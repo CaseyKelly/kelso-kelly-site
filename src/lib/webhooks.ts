@@ -1,6 +1,7 @@
 import { watchCalendar, stopWatchingCalendar } from './google-calendar';
 import { watchFolder, stopWatchingFolder } from './google-drive';
 import { upsertWebhookChannel, getWebhookChannels, deleteWebhookChannel } from './db';
+import { RENEWAL_THRESHOLD_MS } from './webhook-channel-policy';
 
 /**
  * Set up webhook for Google Calendar
@@ -103,7 +104,7 @@ export function getExpectedDriveWebhooks(baseUrl: string): { webhookUrl: string;
 export async function renewWebhooks(baseUrl: string) {
   const channels = await getWebhookChannels();
   const now = Date.now();
-  const renewalThreshold = 24 * 60 * 60 * 1000; // 24 hours
+  const renewalThreshold = RENEWAL_THRESHOLD_MS.calendar;
 
   const results = {
     renewed: [] as string[],

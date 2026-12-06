@@ -60,6 +60,10 @@ npm run test:e2e         # needs Postgres; builds the app itself
 
 `npm run format` rewrites files in place. The one-time Prettier reformat is listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` so local `git blame` skips it.
 
+### Claude code review
+
+`.github/workflows/claude-code-review.yml` reviews each non-draft PR to `main` once (on open or ready-for-review) with the `mattpocock-skills:code-review` skill and posts one PR comment. Add the `claude-review` label to re-review after more pushes; the job removes it again. Fork and bot (Renovate) PRs are skipped. It authenticates with Claude workload identity federation (no API key secret), so the federation rule in the Claude Console must accept `repo:CaseyKelly/kelso-kelly-site:pull_request`. The plugin and action are pinned to commits; bump them deliberately.
+
 ## Architecture Overview
 
 ### Data Flow Architecture

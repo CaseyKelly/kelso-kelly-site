@@ -3,10 +3,20 @@ import { getWebhookChannels, DbWebhookChannel } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
+// Must match the renewal thresholds the crons actually use, so "expiring_soon"
+// means "the next cron run will renew this": calendar channels (7-day lifetime)
+// renew below 24h left in /api/cron/renew-webhooks; Drive channels (24h lifetime)
+// renew below 18h left in /api/cron/renew-drive-webhooks.
+const RENEWAL_THRESHOLD_MS: Record<DbWebhookChannel['resource_type'], number> = {
+  calendar: 24 * 60 * 60 * 1000,
+  drive: 18 * 60 * 60 * 1000,
+};
+
 interface WebhookStatus {
   channel_id: string;
   resource_type: string;
   resource_id: string;
+  folder_id: string | null;
   expiration: number;
   expires_at: string;
   time_until_expiration: string;
@@ -31,18 +41,18 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const channels = await getWebhookChannels();
     const now = Date.now();
-    const renewalThreshold = 24 * 60 * 60 * 1000; // 24 hours
 
     const webhooks: WebhookStatus[] = channels.map((channel: DbWebhookChannel) => {
       const expiration = channel.expiration;
       const timeUntil = expiration - now;
       const isExpired = timeUntil <= 0;
-      const isExpiringSoon = !isExpired && timeUntil < renewalThreshold;
+      const isExpiringSoon = !isExpired && timeUntil < RENEWAL_THRESHOLD_MS[channel.resource_type];
 
       return {
         channel_id: channel.channel_id,
         resource_type: channel.resource_type,
         resource_id: channel.resource_id,
+        folder_id: channel.folder_id ?? null,
         expiration,
         expires_at: new Date(expiration).toISOString(),
         time_until_expiration: formatTimeUntil(timeUntil),
@@ -51,14 +61,18 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       };
     });
 
-    // Detect duplicates
-    const duplicates = new Map<string, number>();
+    // Detect duplicates: two channels watching the same thing. Drive channels
+    // watch different folders (photos, videos), so a Drive duplicate is the same
+    // folder - keying on resource_type alone flags the normal photos + videos
+    // pair. Same key as the duplicate cleanup in /api/cron/renew-webhooks.
+    const countsByTarget = new Map<string, number>();
     for (const webhook of webhooks) {
-      const count = duplicates.get(webhook.resource_type) || 0;
-      duplicates.set(webhook.resource_type, count + 1);
+      const key = webhook.folder_id ? `${webhook.resource_type}:${webhook.folder_id}` : webhook.resource_type;
+      countsByTarget.set(key, (countsByTarget.get(key) ?? 0) + 1);
     }
 
-    const hasDuplicates = Array.from(duplicates.values()).some((count) => count > 1);
+    const duplicatedTargets = Array.from(countsByTarget).filter(([, count]) => count > 1);
+    const hasDuplicates = duplicatedTargets.length > 0;
 
     const summary = {
       total: webhooks.length,
@@ -66,7 +80,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       expiring_soon: webhooks.filter((w) => w.status === 'expiring_soon').length,
       expired: webhooks.filter((w) => w.status === 'expired').length,
       has_duplicates: hasDuplicates,
-      duplicates_by_type: hasDuplicates ? Object.fromEntries(duplicates) : null,
+      duplicates_by_target: hasDuplicates ? Object.fromEntries(duplicatedTargets) : null,
     };
 
     return NextResponse.json({

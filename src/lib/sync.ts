@@ -14,10 +14,12 @@ import {
   getPhotoImageDataByDriveId,
   getVideoUrls,
   type DbPhoto,
+  type SyncTrigger,
 } from './db';
 import { put, del } from '@vercel/blob';
 import { revalidatePath } from 'next/cache';
 import { shouldSync } from './sync-throttle';
+import { reportError } from './report-error';
 
 export interface SyncResult {
   success: boolean;
@@ -28,8 +30,9 @@ export interface SyncResult {
 /**
  * Sync events from Google Calendar to database
  * @param force - If true, bypass throttling (used by webhooks)
+ * @param trigger - What started this sync, recorded in sync_log
  */
-export async function syncCalendarEvents(force = false): Promise<SyncResult> {
+export async function syncCalendarEvents(force = false, trigger: SyncTrigger = 'manual'): Promise<SyncResult> {
   // Throttle: Don't sync if synced within last 2 minutes (unless forced)
   if (!force && !(await shouldSync('calendar', 2 * 60 * 1000))) {
     return {
@@ -121,6 +124,7 @@ export async function syncCalendarEvents(force = false): Promise<SyncResult> {
 
     await logSync({
       sync_type: 'calendar',
+      triggered_by: trigger,
       status: 'success',
       message: summary,
     });
@@ -138,9 +142,11 @@ export async function syncCalendarEvents(force = false): Promise<SyncResult> {
     };
   } catch (error) {
     console.error('Error syncing calendar events:', error);
+    reportError(error, { area: 'sync-calendar', tags: { trigger } });
 
     await logSync({
       sync_type: 'calendar',
+      triggered_by: trigger,
       status: 'error',
       message: `${error}`,
     });
@@ -157,8 +163,9 @@ export async function syncCalendarEvents(force = false): Promise<SyncResult> {
  * Looks for photos directly in the main folder
  * All photos will be assigned the 'performance' category by default
  * @param force - If true, bypass throttling (used by webhooks)
+ * @param trigger - What started this sync, recorded in sync_log
  */
-export async function syncPhotos(force = false): Promise<SyncResult> {
+export async function syncPhotos(force = false, trigger: SyncTrigger = 'manual'): Promise<SyncResult> {
   // Throttle: Don't sync if synced within last 5 minutes (unless forced)
   if (!force && !(await shouldSync('photos', 5 * 60 * 1000))) {
     return {
@@ -372,6 +379,7 @@ export async function syncPhotos(force = false): Promise<SyncResult> {
 
     await logSync({
       sync_type: 'photos',
+      triggered_by: trigger,
       status: errorCount > 0 ? 'error' : 'success',
       message: summary,
     });
@@ -390,9 +398,11 @@ export async function syncPhotos(force = false): Promise<SyncResult> {
     };
   } catch (error) {
     console.error('Error syncing photos:', error);
+    reportError(error, { area: 'sync-photos', tags: { trigger } });
 
     await logSync({
       sync_type: 'photos',
+      triggered_by: trigger,
       status: 'error',
       message: `${error}`,
     });
@@ -407,8 +417,9 @@ export async function syncPhotos(force = false): Promise<SyncResult> {
 /**
  * Sync videos from Google Sheet to database
  * @param force - If true, bypass throttling (used by webhooks)
+ * @param trigger - What started this sync, recorded in sync_log
  */
-export async function syncVideos(force = false): Promise<SyncResult> {
+export async function syncVideos(force = false, trigger: SyncTrigger = 'manual'): Promise<SyncResult> {
   // Throttle: Don't sync if synced within last 3 minutes (unless forced)
   if (!force && !(await shouldSync('videos', 3 * 60 * 1000))) {
     return {
@@ -482,6 +493,7 @@ export async function syncVideos(force = false): Promise<SyncResult> {
 
     await logSync({
       sync_type: 'videos',
+      triggered_by: trigger,
       status: 'success',
       message: summary,
     });
@@ -499,9 +511,11 @@ export async function syncVideos(force = false): Promise<SyncResult> {
     };
   } catch (error) {
     console.error('Error syncing videos:', error);
+    reportError(error, { area: 'sync-videos', tags: { trigger } });
 
     await logSync({
       sync_type: 'videos',
+      triggered_by: trigger,
       status: 'error',
       message: `${error}`,
     });

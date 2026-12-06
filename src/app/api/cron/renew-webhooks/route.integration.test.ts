@@ -24,7 +24,7 @@ const mockedStopFolder = vi.mocked(stopWatchingFolder);
 const mockedAlert = vi.mocked(sendWebhookAlert);
 const mockedRenew = vi.mocked(renewWebhooks);
 
-const TABLES = ['events', 'photos', 'videos', 'sync_log', 'webhook_channels', 'youtube_uploads'];
+const TABLES = ['events', 'photos', 'videos', 'sync_log', 'webhook_channels', 'youtube_uploads', 'webhook_activity'];
 
 beforeEach(async () => {
   await sql.query(`TRUNCATE ${TABLES.join(', ')} RESTART IDENTITY CASCADE`, []);
@@ -182,7 +182,7 @@ describe('GET /api/cron/renew-webhooks - duplicate channel cleanup', () => {
   });
 
   it('cleans up old sync logs and reports the count', async () => {
-    await logSync({ sync_type: 'calendar', status: 'success', message: 'recent' });
+    await logSync({ sync_type: 'calendar', status: 'success', message: 'recent', triggered_by: 'cron' });
     await sql`INSERT INTO sync_log (sync_type, status, message, synced_at) VALUES ('calendar', 'success', 'ancient', NOW() - INTERVAL '31 days')`;
 
     const response = await GET(makeRequest());

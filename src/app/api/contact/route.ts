@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { detectBot } from '@/lib/contact-spam';
 import { checkContactRateLimit, getClientIp } from '@/lib/contact-rate-limit';
+import { reportError } from '@/lib/report-error';
 
 // Validate required environment variables at initialization
 if (!process.env.RESEND_API_KEY) {
@@ -154,6 +155,7 @@ Submitted from kelso-kelly-music contact form
     return NextResponse.json(SUCCESS_BODY, { status: 200 });
   } catch (error) {
     console.error('Error sending contact form email:', error);
+    reportError(error, { area: 'contact' });
     return NextResponse.json(
       {
         success: false,

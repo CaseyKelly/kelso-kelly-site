@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isKnownWebhookChannel } from '@/lib/db';
+import { isKnownWebhookChannel, recordWebhookActivity } from '@/lib/db';
 import { triggerYoutubeSyncWorkflow } from '@/lib/github-actions';
 import { sendWebhookAlert } from '@/lib/notifications';
+import { reportError } from '@/lib/report-error';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 15; // Only needs to fire a GitHub API call, not do the upload itself
@@ -24,13 +25,17 @@ export async function POST(request: NextRequest) {
     console.log('Drive videos webhook received:', { resourceState, channelId, resourceId });
 
     if (resourceState === 'sync') {
+      await recordWebhookActivity('webhook-drive-videos', 'handshake');
       return NextResponse.json({ received: true });
     }
 
     if (!channelId || !resourceId || !(await isKnownWebhookChannel(channelId, resourceId, 'drive'))) {
       console.warn('Drive videos webhook rejected: unknown channel', { channelId, resourceId });
+      await recordWebhookActivity('webhook-drive-videos', 'rejected');
       return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
     }
+
+    await recordWebhookActivity('webhook-drive-videos', 'notification');
 
     if (resourceState === 'change' || resourceState === 'update' || resourceState === 'exists') {
       try {
@@ -39,6 +44,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ received: true, dispatched: true });
       } catch (error) {
         console.error('Failed to trigger YouTube sync workflow:', error);
+        reportError(error, { area: 'webhook-drive-videos' });
 
         await sendWebhookAlert({
           type: 'renewal_failed',
@@ -54,6 +60,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error('Error processing drive videos webhook:', error);
+    reportError(error, { area: 'webhook-drive-videos' });
     return NextResponse.json({ received: true, error: `${error}` });
   }
 }

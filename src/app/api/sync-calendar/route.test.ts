@@ -102,6 +102,7 @@ describe('Sentry cron monitoring', () => {
     const response = await GET(makeRequest(cronHeaders));
     expect(response.status).toBe(200);
     expect(checkIns).toEqual([{ slug: 'sync-calendar', status: 'ok' }]);
+    expect(mockedSync).toHaveBeenCalledWith(false, 'cron');
   });
 
   it('checks in as failed when the sync reports failure, still returning the 500', async () => {
@@ -123,5 +124,6 @@ describe('Sentry cron monitoring', () => {
     await GET(makeRequest({ authorization: 'Bearer super-secret' }));
     await POST(makeRequest({ authorization: 'Bearer super-secret', 'user-agent': 'vercel-cron/1.0' }));
     expect(checkIns).toEqual([]);
+    expect(mockedSync).toHaveBeenNthCalledWith(1, false, 'manual');
   });
 });

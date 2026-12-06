@@ -6,6 +6,7 @@ import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
 import { stopWatchingCalendar } from '@/lib/google-calendar';
 import { stopWatchingFolder } from '@/lib/google-drive';
 import { channelTargetKey } from '@/lib/webhook-channel-policy';
+import { reportError } from '@/lib/report-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -116,6 +117,7 @@ async function runWebhookRenewalJob(): Promise<NextResponse> {
     });
   } catch (error) {
     console.error('Error in webhook renewal cron:', error);
+    reportError(error, { area: 'renew-webhooks' });
     return NextResponse.json({ success: false, error: `${error}` }, { status: 500 });
   }
 }

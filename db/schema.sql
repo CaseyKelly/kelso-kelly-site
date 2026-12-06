@@ -59,8 +59,11 @@ CREATE TABLE IF NOT EXISTS sync_log (
   sync_type VARCHAR(50) NOT NULL, -- 'calendar', 'photos', 'videos'
   status VARCHAR(50) NOT NULL, -- 'success', 'error'
   message TEXT,
-  synced_at TIMESTAMP DEFAULT NOW()
+  synced_at TIMESTAMP DEFAULT NOW(),
+  triggered_by VARCHAR(20) -- 'webhook', 'cron', 'manual' (NULL for rows logged before this column existed)
 );
+
+ALTER TABLE sync_log ADD COLUMN IF NOT EXISTS triggered_by VARCHAR(20);
 
 CREATE INDEX IF NOT EXISTS idx_sync_log_type ON sync_log(sync_type, synced_at DESC);
 
@@ -81,6 +84,18 @@ CREATE TABLE IF NOT EXISTS webhook_channels (
 ALTER TABLE webhook_channels ADD COLUMN IF NOT EXISTS folder_id VARCHAR(255);
 
 CREATE INDEX IF NOT EXISTS idx_webhook_channels_expiration ON webhook_channels(expiration);
+
+-- Webhook activity (one row per receiver endpoint). Channels are replaced on
+-- every renewal, so activity is keyed by the endpoint, which stays the same,
+-- rather than stored on webhook_channels. Answers "is Google still notifying us?"
+CREATE TABLE IF NOT EXISTS webhook_activity (
+  endpoint VARCHAR(50) PRIMARY KEY, -- 'webhook-calendar', 'webhook-drive', 'webhook-drive-videos'
+  last_handshake_at TIMESTAMP, -- Last 'sync' message (Google confirming a new channel reaches us)
+  last_notification_at TIMESTAMP, -- Last verified change notification
+  notification_count INTEGER NOT NULL DEFAULT 0,
+  last_rejected_at TIMESTAMP, -- Last notification refused with 403 (unknown channel)
+  rejected_count INTEGER NOT NULL DEFAULT 0
+);
 
 -- YouTube uploads table (tracks which Drive video files have already been
 -- uploaded to YouTube, so the sync script never uploads the same file twice)

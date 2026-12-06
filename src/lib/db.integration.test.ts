@@ -15,12 +15,24 @@ import {
   logSync,
   upsertWebhookChannel,
   isKnownWebhookChannel,
+  recordWebhookActivity,
+  getWebhookActivity,
+  getRecentSyncLogs,
   incrementContactRateLimit,
   getEventById,
 } from './db';
 import { toDateKey } from './event-links';
 
-const TABLES = ['events', 'photos', 'videos', 'sync_log', 'webhook_channels', 'youtube_uploads', 'contact_rate_limits'];
+const TABLES = [
+  'events',
+  'photos',
+  'videos',
+  'sync_log',
+  'webhook_channels',
+  'youtube_uploads',
+  'contact_rate_limits',
+  'webhook_activity',
+];
 
 beforeEach(async () => {
   await sql.query(`TRUNCATE ${TABLES.join(', ')} RESTART IDENTITY CASCADE`, []);
@@ -235,18 +247,62 @@ describe('date-boundary event queries', () => {
 
 describe('getLastSuccessfulSync', () => {
   it('returns null when there is no successful sync logged', async () => {
-    await logSync({ sync_type: 'calendar', status: 'error', message: 'boom' });
+    await logSync({ sync_type: 'calendar', status: 'error', message: 'boom', triggered_by: 'cron' });
     expect(await getLastSuccessfulSync('calendar')).toBeNull();
   });
 
   it('returns the most recent successful sync time, ignoring errors and other sync types', async () => {
-    await logSync({ sync_type: 'calendar', status: 'success', message: 'first' });
-    await logSync({ sync_type: 'photos', status: 'success', message: 'other type' });
-    await logSync({ sync_type: 'calendar', status: 'error', message: 'a failure after success' });
+    await logSync({ sync_type: 'calendar', status: 'success', message: 'first', triggered_by: 'cron' });
+    await logSync({ sync_type: 'photos', status: 'success', message: 'other type', triggered_by: 'cron' });
+    await logSync({ sync_type: 'calendar', status: 'error', message: 'a failure after success', triggered_by: 'cron' });
 
     const lastSync = await getLastSuccessfulSync('calendar');
     expect(lastSync).not.toBeNull();
     expect(lastSync!.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+});
+
+describe('logSync', () => {
+  it('stores what triggered the sync', async () => {
+    await logSync({ sync_type: 'calendar', status: 'success', message: 'ok', triggered_by: 'webhook' });
+    const [row] = await getRecentSyncLogs(1);
+    expect(row.triggered_by).toBe('webhook');
+  });
+});
+
+describe('recordWebhookActivity', () => {
+  it('creates a row on first delivery and only stamps the matching kind', async () => {
+    await recordWebhookActivity('webhook-calendar', 'handshake');
+
+    const [row] = await getWebhookActivity();
+    expect(row.endpoint).toBe('webhook-calendar');
+    expect(row.last_handshake_at).not.toBeNull();
+    expect(row.last_notification_at).toBeNull();
+    expect(row.last_rejected_at).toBeNull();
+    expect(row.notification_count).toBe(0);
+    expect(row.rejected_count).toBe(0);
+  });
+
+  it('counts notifications and rejections and keeps earlier timestamps', async () => {
+    await recordWebhookActivity('webhook-drive', 'handshake');
+    await recordWebhookActivity('webhook-drive', 'notification');
+    await recordWebhookActivity('webhook-drive', 'notification');
+    await recordWebhookActivity('webhook-drive', 'rejected');
+
+    const [row] = await getWebhookActivity();
+    expect(row.last_handshake_at).not.toBeNull();
+    expect(row.last_notification_at).not.toBeNull();
+    expect(row.last_rejected_at).not.toBeNull();
+    expect(row.notification_count).toBe(2);
+    expect(row.rejected_count).toBe(1);
+  });
+
+  it('keeps one row per endpoint', async () => {
+    await recordWebhookActivity('webhook-drive', 'notification');
+    await recordWebhookActivity('webhook-drive-videos', 'notification');
+
+    const rows = await getWebhookActivity();
+    expect(rows.map((r) => r.endpoint)).toEqual(['webhook-drive', 'webhook-drive-videos']);
   });
 });
 

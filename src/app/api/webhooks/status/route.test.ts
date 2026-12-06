@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET } from './route';
-import { getWebhookChannels } from '@/lib/db';
+import { getWebhookActivity, getWebhookChannels } from '@/lib/db';
 
 vi.mock('@/lib/db', () => ({
   getWebhookChannels: vi.fn(),
+  getWebhookActivity: vi.fn(),
 }));
 
 const mockedGetChannels = vi.mocked(getWebhookChannels);
+const mockedGetActivity = vi.mocked(getWebhookActivity);
 
 function makeRequest(headers: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/webhooks/status', { headers });
@@ -15,6 +17,7 @@ function makeRequest(headers: Record<string, string> = {}) {
 
 beforeEach(() => {
   mockedGetChannels.mockReset();
+  mockedGetActivity.mockReset().mockResolvedValue([]);
   process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
 });
 
@@ -167,6 +170,24 @@ describe('GET /api/webhooks/status', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('includes per-endpoint webhook activity', async () => {
+    mockedGetChannels.mockResolvedValue([]);
+    const activity = {
+      endpoint: 'webhook-calendar',
+      last_handshake_at: '2026-12-03T00:00:44.000Z',
+      last_notification_at: '2026-12-05T18:30:00.000Z',
+      notification_count: 4,
+      last_rejected_at: null,
+      rejected_count: 0,
+    };
+    mockedGetActivity.mockResolvedValue([activity] as never);
+
+    const response = await GET(makeRequest({ authorization: 'Bearer super-secret' }));
+    const json = await response.json();
+
+    expect(json.activity).toEqual([activity]);
   });
 
   it('returns 500 when the DB lookup throws', async () => {

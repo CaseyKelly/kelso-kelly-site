@@ -224,6 +224,24 @@ describe('syncCalendarEvents', () => {
     expect(result.message).toContain('Calendar API down');
     expect(mocked.logSync).toHaveBeenCalledWith(expect.objectContaining({ sync_type: 'calendar', status: 'error' }));
   });
+
+  it('records what triggered the sync in the sync log', async () => {
+    mocked.fetchAllCalendarEvents.mockResolvedValue([]);
+
+    await syncCalendarEvents(true, 'webhook');
+
+    expect(mocked.logSync).toHaveBeenCalledWith(
+      expect.objectContaining({ sync_type: 'calendar', status: 'success', triggered_by: 'webhook' })
+    );
+  });
+
+  it('defaults the trigger to manual', async () => {
+    mocked.fetchAllCalendarEvents.mockRejectedValue(new Error('boom'));
+
+    await syncCalendarEvents();
+
+    expect(mocked.logSync).toHaveBeenCalledWith(expect.objectContaining({ status: 'error', triggered_by: 'manual' }));
+  });
 });
 
 describe('syncPhotos', () => {

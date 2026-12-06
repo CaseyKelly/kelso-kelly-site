@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { syncPhotos } from '@/lib/sync';
-import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
+import { CRON_MONITORS, isVercelCronRequest, withCronMonitor } from '@/lib/cron-monitor';
+import type { SyncTrigger } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes max execution time (photos can take longer)
@@ -41,14 +42,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  return withCronMonitor(request, CRON_MONITORS['/api/sync-photos'], runPhotoSyncJob);
+  return withCronMonitor(request, CRON_MONITORS['/api/sync-photos'], () =>
+    runPhotoSyncJob(isVercelCronRequest(request) ? 'cron' : 'manual')
+  );
 }
 
-async function runPhotoSyncJob(): Promise<NextResponse> {
+async function runPhotoSyncJob(trigger: SyncTrigger): Promise<NextResponse> {
   try {
     console.log('Photo sync triggered via GET (cron or manual)');
 
-    const result = await syncPhotos();
+    const result = await syncPhotos(false, trigger);
 
     return NextResponse.json(result, {
       status: result.success ? 200 : 500,

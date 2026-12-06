@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isKnownWebhookChannel } from '@/lib/db';
+import { isKnownWebhookChannel, recordWebhookActivity } from '@/lib/db';
+import { reportError } from '@/lib/report-error';
 import { syncCalendarEvents } from '@/lib/sync';
 
 export const dynamic = 'force-dynamic';
@@ -28,13 +29,17 @@ export async function POST(request: NextRequest) {
     // Sync message - just acknowledge
     if (resourceState === 'sync') {
       console.log('Calendar webhook sync message received');
+      await recordWebhookActivity('webhook-calendar', 'handshake');
       return NextResponse.json({ received: true });
     }
 
     if (!channelId || !resourceId || !(await isKnownWebhookChannel(channelId, resourceId, 'calendar'))) {
       console.warn('Calendar webhook rejected: unknown channel', { channelId, resourceId });
+      await recordWebhookActivity('webhook-calendar', 'rejected');
       return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
     }
+
+    await recordWebhookActivity('webhook-calendar', 'notification');
 
     // Actual change notification - trigger sync
     if (resourceState === 'exists' || resourceState === 'not_exists') {
@@ -44,7 +49,7 @@ export async function POST(request: NextRequest) {
       try {
         // Wait for sync to complete before responding (force=true bypasses throttling)
         const syncStartTime = Date.now();
-        const result = await syncCalendarEvents(true);
+        const result = await syncCalendarEvents(true, 'webhook');
         const syncDuration = Date.now() - syncStartTime;
 
         console.log(`Calendar sync completed in ${syncDuration}ms:`, result);
@@ -70,6 +75,7 @@ export async function POST(request: NextRequest) {
         }
       } catch (error) {
         console.error('Calendar sync threw an error:', error);
+        reportError(error, { area: 'webhook-calendar' });
         return NextResponse.json(
           {
             received: true,
@@ -84,6 +90,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error('Error processing calendar webhook:', error);
+    reportError(error, { area: 'webhook-calendar' });
     // Still return 200 to acknowledge receipt
     return NextResponse.json({ received: true, error: `${error}` });
   }

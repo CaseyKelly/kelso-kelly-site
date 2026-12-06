@@ -1,7 +1,8 @@
-import { sql } from '../db';
+import { sql } from '@/lib/db';
 import type { Channel } from './types';
 
-interface ChannelRow {
+/** A webhook_channels row, as selected here */
+interface DbWebhookChannel {
   channel_id: string;
   resource_type: Channel['kind'];
   resource_id: string;
@@ -10,7 +11,7 @@ interface ChannelRow {
   expiration: number | string;
 }
 
-function toChannel(row: ChannelRow): Channel {
+function toChannel(row: DbWebhookChannel): Channel {
   return {
     channelId: row.channel_id,
     kind: row.resource_type,
@@ -28,7 +29,7 @@ export async function listChannels(): Promise<Channel[]> {
     FROM webhook_channels
     ORDER BY expiration ASC
   `;
-  return (rows as ChannelRow[]).map(toChannel);
+  return (rows as DbWebhookChannel[]).map(toChannel);
 }
 
 export async function findChannel(channelId: string, resourceId: string): Promise<Channel | null> {
@@ -38,7 +39,7 @@ export async function findChannel(channelId: string, resourceId: string): Promis
     WHERE channel_id = ${channelId} AND resource_id = ${resourceId}
     LIMIT 1
   `;
-  return rows.length > 0 ? toChannel(rows[0] as ChannelRow) : null;
+  return rows.length > 0 ? toChannel(rows[0] as DbWebhookChannel) : null;
 }
 
 export async function insertChannel(channel: Channel): Promise<void> {

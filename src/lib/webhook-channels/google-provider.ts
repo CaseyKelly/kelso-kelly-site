@@ -1,5 +1,5 @@
-import { watchCalendar, stopWatchingCalendar } from '../google-calendar';
-import { watchFolder, stopWatchingFolder } from '../google-drive';
+import { watchCalendar, stopWatchingCalendar } from '@/lib/google-calendar';
+import { watchFolder, stopWatchingFolder } from '@/lib/google-drive';
 import type { ChannelProvider } from './types';
 
 /** Adapter: watches and stops channels through the Google Calendar and Drive APIs */

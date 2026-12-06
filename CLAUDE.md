@@ -168,6 +168,7 @@ RESEND_FROM_EMAIL                 # Sender email address
 CONTACT_EMAIL                     # Recipient for contact form
 SENTRY_DSN                        # Sentry DSN, server/edge runtimes (org: caseykelly, project: sentry-casey-kelly)
 NEXT_PUBLIC_SENTRY_DSN            # Same Sentry DSN, exposed to the browser bundle
+SITE_URL                          # Optional: public base URL Google sends webhook notifications to (defaults to https://kelso-kelly-site.vercel.app)
 ```
 
 Required as a Vercel env var only (build-time, not needed for `npm run dev`):

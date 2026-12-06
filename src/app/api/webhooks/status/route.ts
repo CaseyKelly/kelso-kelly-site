@@ -24,6 +24,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       channel_id: channel.channelId,
       resource_type: channel.kind,
       resource_id: channel.resourceId,
+      resource_key: channel.resourceKey,
+      endpoint: channel.endpoint,
       target: channel.target,
       expiration: channel.expiration,
       expires_at: new Date(channel.expiration).toISOString(),

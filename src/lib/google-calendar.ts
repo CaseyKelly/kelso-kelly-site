@@ -218,7 +218,7 @@ export async function watchCalendar(
   webhookUrl: string,
   channelId: string,
   calendarId: string | undefined = process.env.GOOGLE_CALENDAR_ID
-) {
+): Promise<{ channelId: string; resourceId: string; expiration: number }> {
   if (!calendarId) {
     throw new Error('GOOGLE_CALENDAR_ID not configured');
   }

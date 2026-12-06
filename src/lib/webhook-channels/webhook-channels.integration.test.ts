@@ -211,6 +211,15 @@ describe('verify', () => {
     expect(await channels().verify(new Headers(), 'photos')).toBe(false);
   });
 
+  it('rejects an expired channel and one delivering to an old endpoint', async () => {
+    const expired = await seed('photos', 'photos-expired', -HOUR);
+    const stale = await seed('videos', 'videos-stale', 20 * HOUR, {
+      endpoint: 'https://old-host.test/api/webhook-drive-videos',
+    });
+    expect(await channels().verify(notification(expired), 'photos')).toBe(false);
+    expect(await channels().verify(notification(stale), 'videos')).toBe(false);
+  });
+
   it('rejects a legacy row with no target key', async () => {
     const legacy = await seed('calendar', 'cal-legacy', 5 * 24 * HOUR, { resourceKey: null });
     expect(await channels().verify(notification(legacy), 'calendar')).toBe(false);

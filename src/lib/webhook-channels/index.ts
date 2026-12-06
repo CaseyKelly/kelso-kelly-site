@@ -208,8 +208,12 @@ export function createWebhookChannels(deps: Deps = {}): WebhookChannels {
       const target = getTargets().find((t) => t.name === targetName);
       if (!target) return false;
 
+      // Same rules reconcile uses: a channel it would retire, or one that has
+      // expired, no longer counts as live
       const channel = await store.findChannel(channelId, resourceId);
-      return channel?.kind === target.kind && channel.resourceKey === target.resourceKey;
+      if (!channel || channel.expiration <= now()) return false;
+      const result = classify(channel, new Map([[targetKey(target.kind, target.resourceKey), target]]));
+      return 'target' in result;
     },
 
     async status() {

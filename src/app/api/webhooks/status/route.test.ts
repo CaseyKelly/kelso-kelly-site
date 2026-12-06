@@ -1,22 +1,39 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET } from './route';
-import { getWebhookActivity, getWebhookChannels } from '@/lib/db';
+import { getWebhookActivity } from '@/lib/db';
+import { webhookChannels, type ChannelStatus } from '@/lib/webhook-channels';
 
 vi.mock('@/lib/db', () => ({
-  getWebhookChannels: vi.fn(),
   getWebhookActivity: vi.fn(),
 }));
+vi.mock('@/lib/webhook-channels', () => ({
+  webhookChannels: { status: vi.fn() },
+}));
 
-const mockedGetChannels = vi.mocked(getWebhookChannels);
+const mockedStatus = vi.mocked(webhookChannels.status);
 const mockedGetActivity = vi.mocked(getWebhookActivity);
 
 function makeRequest(headers: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/webhooks/status', { headers });
 }
 
+function channel(overrides: Partial<ChannelStatus>): ChannelStatus {
+  return {
+    channelId: 'c1',
+    kind: 'drive',
+    resourceId: 'r1',
+    resourceKey: 'photos-folder',
+    endpoint: 'https://example.test/api/webhook-drive',
+    expiration: Date.now() + 20 * 3600_000,
+    target: 'photos',
+    health: 'active',
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
-  mockedGetChannels.mockReset();
+  mockedStatus.mockReset();
   mockedGetActivity.mockReset().mockResolvedValue([]);
   process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
 });
@@ -33,125 +50,48 @@ describe('GET /api/webhooks/status', () => {
     expect(response.status).toBe(401);
   });
 
-  it('classifies channels as active, expiring_soon, and expired', async () => {
-    const now = Date.now();
-    mockedGetChannels.mockResolvedValue([
-      { channel_id: 'active-1', resource_type: 'calendar', resource_id: 'r1', expiration: now + 48 * 60 * 60 * 1000 },
-      { channel_id: 'soon-1', resource_type: 'drive', resource_id: 'r2', expiration: now + 2 * 60 * 60 * 1000 },
-      { channel_id: 'expired-1', resource_type: 'drive', resource_id: 'r3', expiration: now - 1000 },
-    ] as never);
+  it('reports each channel and summarises health, duplicates and missing targets', async () => {
+    mockedStatus.mockResolvedValue({
+      channels: [
+        channel({ channelId: 'photos-1' }),
+        channel({ channelId: 'photos-2', health: 'expiring_soon' }),
+        channel({
+          channelId: 'legacy',
+          kind: 'calendar',
+          resourceKey: null,
+          target: null,
+          health: 'expired',
+          expiration: Date.now() - 1000,
+        }),
+      ],
+      missingTargets: ['videos'],
+      duplicatedTargets: { photos: 2 },
+    });
 
     const response = await GET(makeRequest({ authorization: 'Bearer super-secret' }));
     const json = await response.json();
 
     expect(response.status).toBe(200);
     const byId = Object.fromEntries(json.webhooks.map((w: { channel_id: string }) => [w.channel_id, w]));
-    expect(byId['active-1'].status).toBe('active');
-    expect(byId['active-1'].needs_renewal).toBe(false);
-    expect(byId['soon-1'].status).toBe('expiring_soon');
-    expect(byId['soon-1'].needs_renewal).toBe(true);
-    expect(byId['expired-1'].status).toBe('expired');
-    expect(byId['expired-1'].time_until_expiration).toBe('expired');
-    expect(json.summary).toMatchObject({ total: 3, active: 1, expiring_soon: 1, expired: 1 });
+    expect(byId['photos-1']).toMatchObject({ target: 'photos', status: 'active', needs_renewal: false });
+    expect(byId['photos-2']).toMatchObject({ status: 'expiring_soon', needs_renewal: true });
+    expect(byId['legacy']).toMatchObject({ target: null, status: 'expired', time_until_expiration: 'expired' });
+    expect(json.summary).toEqual({
+      total: 3,
+      active: 1,
+      expiring_soon: 1,
+      expired: 1,
+      has_duplicates: true,
+      duplicates_by_target: { photos: 2 },
+      missing_targets: ['videos'],
+    });
   });
 
-  it('detects duplicate calendar channels', async () => {
-    const now = Date.now();
-    mockedGetChannels.mockResolvedValue([
-      { channel_id: 'cal-1', resource_type: 'calendar', resource_id: 'r1', expiration: now + 60000 },
-      { channel_id: 'cal-2', resource_type: 'calendar', resource_id: 'r2', expiration: now + 60000 },
-    ] as never);
-
-    const response = await GET(makeRequest({ authorization: 'Bearer super-secret' }));
-    const json = await response.json();
-
-    expect(json.summary.has_duplicates).toBe(true);
-    expect(json.summary.duplicates_by_target).toEqual({ calendar: 2 });
-  });
-
-  it('does not report the photos and videos Drive channels as duplicates', async () => {
-    const now = Date.now();
-    mockedGetChannels.mockResolvedValue([
-      { channel_id: 'cal-1', resource_type: 'calendar', resource_id: 'r1', expiration: now + 60000 },
-      {
-        channel_id: 'photos-1',
-        resource_type: 'drive',
-        resource_id: 'r2',
-        folder_id: 'photos-folder',
-        expiration: now + 60000,
-      },
-      {
-        channel_id: 'videos-1',
-        resource_type: 'drive',
-        resource_id: 'r3',
-        folder_id: 'videos-folder',
-        expiration: now + 60000,
-      },
-    ] as never);
-
-    const response = await GET(makeRequest({ authorization: 'Bearer super-secret' }));
-    const json = await response.json();
-
+  it('reports no duplicates as null', async () => {
+    mockedStatus.mockResolvedValue({ channels: [channel({})], missingTargets: [], duplicatedTargets: {} });
+    const json = await (await GET(makeRequest({ authorization: 'Bearer super-secret' }))).json();
     expect(json.summary.has_duplicates).toBe(false);
     expect(json.summary.duplicates_by_target).toBeNull();
-  });
-
-  it('detects two Drive channels watching the same folder', async () => {
-    const now = Date.now();
-    mockedGetChannels.mockResolvedValue([
-      {
-        channel_id: 'photos-1',
-        resource_type: 'drive',
-        resource_id: 'r1',
-        folder_id: 'photos-folder',
-        expiration: now + 60000,
-      },
-      {
-        channel_id: 'photos-2',
-        resource_type: 'drive',
-        resource_id: 'r2',
-        folder_id: 'photos-folder',
-        expiration: now + 60000,
-      },
-      {
-        channel_id: 'videos-1',
-        resource_type: 'drive',
-        resource_id: 'r3',
-        folder_id: 'videos-folder',
-        expiration: now + 60000,
-      },
-    ] as never);
-
-    const response = await GET(makeRequest({ authorization: 'Bearer super-secret' }));
-    const json = await response.json();
-
-    expect(json.summary.has_duplicates).toBe(true);
-    expect(json.summary.duplicates_by_target).toEqual({ 'drive:photos-folder': 2 });
-  });
-
-  it('uses the Drive renewal threshold (18h), not the calendar one, for Drive channels', async () => {
-    const now = Date.now();
-    vi.useFakeTimers();
-    vi.setSystemTime(now);
-    try {
-      mockedGetChannels.mockResolvedValue([
-        // A freshly created Drive channel lives 24h; at 20h left the 12-hourly cron would not renew it yet
-        { channel_id: 'drive-fresh', resource_type: 'drive', resource_id: 'r1', expiration: now + 20 * 60 * 60 * 1000 },
-        { channel_id: 'drive-due', resource_type: 'drive', resource_id: 'r2', expiration: now + 17 * 60 * 60 * 1000 },
-        // Calendar channels renew below 24h left in the daily cron
-        { channel_id: 'cal-due', resource_type: 'calendar', resource_id: 'r3', expiration: now + 20 * 60 * 60 * 1000 },
-      ] as never);
-
-      const response = await GET(makeRequest({ authorization: 'Bearer super-secret' }));
-      const json = await response.json();
-
-      const byId = Object.fromEntries(json.webhooks.map((w: { channel_id: string }) => [w.channel_id, w]));
-      expect(byId['drive-fresh'].status).toBe('active');
-      expect(byId['drive-due'].status).toBe('expiring_soon');
-      expect(byId['cal-due'].status).toBe('expiring_soon');
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it('formats multi-day time-until-expiration as "Xd Yh"', async () => {
@@ -159,13 +99,12 @@ describe('GET /api/webhooks/status', () => {
     vi.useFakeTimers();
     vi.setSystemTime(now);
     try {
-      mockedGetChannels.mockResolvedValue([
-        { channel_id: 'far-out', resource_type: 'calendar', resource_id: 'r1', expiration: now + 50 * 60 * 60 * 1000 },
-      ] as never);
-
-      const response = await GET(makeRequest({ authorization: 'Bearer super-secret' }));
-      const json = await response.json();
-
+      mockedStatus.mockResolvedValue({
+        channels: [channel({ expiration: now + 50 * 3600_000 })],
+        missingTargets: [],
+        duplicatedTargets: {},
+      });
+      const json = await (await GET(makeRequest({ authorization: 'Bearer super-secret' }))).json();
       expect(json.webhooks[0].time_until_expiration).toBe('2d 2h');
     } finally {
       vi.useRealTimers();
@@ -173,7 +112,7 @@ describe('GET /api/webhooks/status', () => {
   });
 
   it('includes per-endpoint webhook activity', async () => {
-    mockedGetChannels.mockResolvedValue([]);
+    mockedStatus.mockResolvedValue({ channels: [], missingTargets: [], duplicatedTargets: {} });
     const activity = {
       endpoint: 'webhook-calendar',
       last_handshake_at: '2026-12-03T00:00:44.000Z',
@@ -190,8 +129,8 @@ describe('GET /api/webhooks/status', () => {
     expect(json.activity).toEqual([activity]);
   });
 
-  it('returns 500 when the DB lookup throws', async () => {
-    mockedGetChannels.mockRejectedValue(new Error('db down'));
+  it('returns 500 when the status lookup throws', async () => {
+    mockedStatus.mockRejectedValue(new Error('db down'));
     const response = await GET(makeRequest({ authorization: 'Bearer super-secret' }));
     expect(response.status).toBe(500);
   });

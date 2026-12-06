@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { initializeWebhooks } from '@/lib/webhooks';
+import { webhookChannels } from '@/lib/webhook-channels';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/webhooks/setup
- * Initialize all webhooks
- * This should be called once after deployment to set up webhooks
+ * Reconcile webhook channels now: create any missing ones, renew any close to
+ * expiry, retire stale ones. Safe to call repeatedly; it only fills gaps. The
+ * 12-hourly reconcile cron does the same, so this is only needed to skip the
+ * wait (e.g. right after deploying migration 003, or adding a folder env var).
  */
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const authHeader = request.headers.get('authorization');
     const secret = process.env.WEBHOOK_SETUP_SECRET || process.env.REVALIDATE_SECRET;
@@ -17,20 +19,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get the base URL from the request or environment
-    // ALWAYS use the production domain for webhooks
-    const baseUrl = 'https://kelso-kelly-site.vercel.app';
-
-    console.log('Setting up webhooks for base URL:', baseUrl);
-    console.log('NEXT_PUBLIC_SITE_URL env:', process.env.NEXT_PUBLIC_SITE_URL);
-    console.log('VERCEL_URL env:', process.env.VERCEL_URL);
-
-    const results = await initializeWebhooks(baseUrl);
+    const report = await webhookChannels.reconcile();
 
     return NextResponse.json({
-      success: results.errors.length === 0,
-      results,
-      message: results.errors.length === 0 ? 'All webhooks set up successfully' : 'Some webhooks failed to set up',
+      success: report.ok,
+      report,
+      message: report.ok ? 'Webhook channels reconciled' : `${report.failed.length} webhook channel(s) failed`,
     });
   } catch (error) {
     console.error('Error setting up webhooks:', error);
@@ -42,12 +36,12 @@ export async function POST(request: NextRequest) {
  * GET /api/webhooks/setup
  * Get setup instructions
  */
-export async function GET(_request: NextRequest) {
+export async function GET(_request: NextRequest): Promise<NextResponse> {
   return NextResponse.json({
     endpoint: '/api/webhooks/setup',
     method: 'POST',
-    description: 'Initialize all Google webhooks (Calendar and Drive)',
+    description: 'Reconcile Google webhook channels (Calendar and Drive) with the configured targets',
     authentication: 'Bearer token in Authorization header (WEBHOOK_SETUP_SECRET)',
-    note: 'Call this once after deployment to set up webhooks',
+    note: 'Safe to re-run. The reconcile cron does this every 12 hours anyway.',
   });
 }

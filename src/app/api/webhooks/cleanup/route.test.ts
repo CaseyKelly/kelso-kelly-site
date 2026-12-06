@@ -1,15 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, POST } from './route';
-import { cleanupAllWebhooks, initializeWebhooks } from '@/lib/webhooks';
+import { webhookChannels } from '@/lib/webhook-channels';
 
-vi.mock('@/lib/webhooks', () => ({
-  cleanupAllWebhooks: vi.fn(),
-  initializeWebhooks: vi.fn(),
+vi.mock('@/lib/webhook-channels', () => ({
+  webhookChannels: { stopAll: vi.fn(), reconcile: vi.fn() },
 }));
 
-const mockedCleanup = vi.mocked(cleanupAllWebhooks);
-const mockedInit = vi.mocked(initializeWebhooks);
+const mockedCleanup = vi.mocked(webhookChannels.stopAll);
+const mockedInit = vi.mocked(webhookChannels.reconcile);
 
 function makeRequest(body?: unknown, headers: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/webhooks/cleanup', {
@@ -59,27 +58,21 @@ describe('POST /api/webhooks/cleanup', () => {
 
   it('reinitializes after cleanup when reinitialize:true is passed', async () => {
     process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
-    mockedInit.mockResolvedValue({
-      calendar: {},
-      drivePhotos: {},
-      driveVideos: null,
-      cleanup: { stopped: 0, failed: 0, deleted: 0 },
-      errors: [],
-    });
+    mockedInit.mockResolvedValue({ ok: true, renewed: [], created: [], retired: [], failed: [] });
     const response = await POST(makeRequest({ reinitialize: true }, { authorization: 'Bearer super-secret' }));
     const json = await response.json();
-    expect(mockedInit).toHaveBeenCalledWith('https://kelso-kelly-site.vercel.app');
+    expect(mockedInit).toHaveBeenCalled();
     expect(json.message).toContain('re-initialized successfully');
   });
 
   it('reports partial failure when reinitialize has errors', async () => {
     process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
     mockedInit.mockResolvedValue({
-      calendar: null,
-      drivePhotos: {},
-      driveVideos: null,
-      cleanup: { stopped: 0, failed: 0, deleted: 0 },
-      errors: ['Calendar: boom'],
+      ok: false,
+      renewed: [],
+      created: [],
+      retired: [],
+      failed: [{ target: 'calendar' as const, reason: 'boom' }],
     });
     const response = await POST(makeRequest({ reinitialize: true }, { authorization: 'Bearer super-secret' }));
     const json = await response.json();

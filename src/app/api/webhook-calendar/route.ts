@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isKnownWebhookChannel, recordWebhookActivity } from '@/lib/db';
+import { recordWebhookActivity } from '@/lib/db';
 import { reportError } from '@/lib/report-error';
 import { isValidChannelToken } from '@/lib/webhook-token';
+import { webhookChannels } from '@/lib/webhook-channels';
 import { syncCalendarEvents } from '@/lib/sync';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true });
     }
 
-    if (!channelId || !resourceId || !(await isKnownWebhookChannel(channelId, resourceId, 'calendar'))) {
+    if (!(await webhookChannels.verify(request.headers, 'calendar'))) {
       console.warn('Calendar webhook rejected: unknown channel', { channelId, resourceId });
       await recordWebhookActivity('webhook-calendar', 'rejected');
       return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });

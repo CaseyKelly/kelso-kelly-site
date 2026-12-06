@@ -1,30 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getWebhookActivity, getWebhookChannels, DbWebhookChannel } from '@/lib/db';
-import { RENEWAL_THRESHOLD_MS, channelTargetKey } from '@/lib/webhook-channel-policy';
+import { getWebhookActivity } from '@/lib/db';
+import { webhookChannels } from '@/lib/webhook-channels';
 
 export const dynamic = 'force-dynamic';
 
-interface WebhookStatus {
-  channel_id: string;
-  resource_type: string;
-  resource_id: string;
-  folder_id: string | null;
-  expiration: number;
-  expires_at: string;
-  time_until_expiration: string;
-  status: 'active' | 'expiring_soon' | 'expired';
-  needs_renewal: boolean;
-}
-
 /**
  * GET /api/webhooks/status
- * Returns status of all registered webhooks with expiration info, plus
- * per-endpoint activity (last handshake / notification / rejection) so you
- * can tell whether Google is actually delivering to each receiver
- * Requires WEBHOOK_SETUP_SECRET for authentication
+ * Health of every webhook channel, judged by the same rules the reconcile cron
+ * acts on, plus per-endpoint activity (last handshake / notification /
+ * rejection) so you can tell whether Google is actually delivering to each
+ * receiver. Requires WEBHOOK_SETUP_SECRET.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  // Authentication check
   const authHeader = request.headers.get('authorization');
   const expectedAuth = `Bearer ${process.env.WEBHOOK_SETUP_SECRET}`;
 
@@ -33,53 +20,41 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const [channels, activity] = await Promise.all([getWebhookChannels(), getWebhookActivity()]);
     const now = Date.now();
+    const [{ channels, missingTargets, duplicatedTargets }, activity] = await Promise.all([
+      webhookChannels.status(),
+      getWebhookActivity(),
+    ]);
 
-    const webhooks: WebhookStatus[] = channels.map((channel: DbWebhookChannel) => {
-      const expiration = channel.expiration;
-      const timeUntil = expiration - now;
-      const isExpired = timeUntil <= 0;
-      const isExpiringSoon = !isExpired && timeUntil < RENEWAL_THRESHOLD_MS[channel.resource_type];
+    const webhooks = channels.map((channel) => ({
+      channel_id: channel.channelId,
+      resource_type: channel.kind,
+      resource_id: channel.resourceId,
+      resource_key: channel.resourceKey,
+      endpoint: channel.endpoint,
+      target: channel.target,
+      expiration: channel.expiration,
+      expires_at: new Date(channel.expiration).toISOString(),
+      time_until_expiration: formatTimeUntil(channel.expiration - now),
+      status: channel.health,
+      needs_renewal: channel.health !== 'active' || channel.target === null,
+    }));
 
-      return {
-        channel_id: channel.channel_id,
-        resource_type: channel.resource_type,
-        resource_id: channel.resource_id,
-        folder_id: channel.folder_id,
-        expiration,
-        expires_at: new Date(expiration).toISOString(),
-        time_until_expiration: formatTimeUntil(timeUntil),
-        status: isExpired ? 'expired' : isExpiringSoon ? 'expiring_soon' : 'active',
-        needs_renewal: isExpired || isExpiringSoon,
-      };
-    });
-
-    // Detect duplicates: two channels watching the same target (same key the
-    // duplicate cleanup in /api/cron/renew-webhooks uses)
-    const countsByTarget = new Map<string, number>();
-    for (const channel of channels) {
-      const key = channelTargetKey(channel);
-      countsByTarget.set(key, (countsByTarget.get(key) ?? 0) + 1);
-    }
-
-    const duplicatedTargets = Array.from(countsByTarget).filter(([, count]) => count > 1);
-    const hasDuplicates = duplicatedTargets.length > 0;
-
-    const summary = {
-      total: webhooks.length,
-      active: webhooks.filter((w) => w.status === 'active').length,
-      expiring_soon: webhooks.filter((w) => w.status === 'expiring_soon').length,
-      expired: webhooks.filter((w) => w.status === 'expired').length,
-      has_duplicates: hasDuplicates,
-      duplicates_by_target: hasDuplicates ? Object.fromEntries(duplicatedTargets) : null,
-    };
+    const hasDuplicates = Object.keys(duplicatedTargets).length > 0;
 
     return NextResponse.json({
       webhooks,
       activity,
-      summary,
-      timestamp: new Date().toISOString(),
+      summary: {
+        total: webhooks.length,
+        active: webhooks.filter((w) => w.status === 'active').length,
+        expiring_soon: webhooks.filter((w) => w.status === 'expiring_soon').length,
+        expired: webhooks.filter((w) => w.status === 'expired').length,
+        has_duplicates: hasDuplicates,
+        duplicates_by_target: hasDuplicates ? duplicatedTargets : null,
+        missing_targets: missingTargets,
+      },
+      timestamp: new Date(now).toISOString(),
     });
   } catch (error) {
     console.error('Error getting webhook status:', error);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isKnownWebhookChannel, recordWebhookActivity } from '@/lib/db';
+import { recordWebhookActivity } from '@/lib/db';
+import { webhookChannels } from '@/lib/webhook-channels';
 import { triggerYoutubeSyncWorkflow } from '@/lib/github-actions';
 import { sendWebhookAlert } from '@/lib/notifications';
 import { reportError } from '@/lib/report-error';
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true });
     }
 
-    if (!channelId || !resourceId || !(await isKnownWebhookChannel(channelId, resourceId, 'drive'))) {
+    if (!(await webhookChannels.verify(request.headers, 'videos'))) {
       console.warn('Drive videos webhook rejected: unknown channel', { channelId, resourceId });
       await recordWebhookActivity('webhook-drive-videos', 'rejected');
       return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });

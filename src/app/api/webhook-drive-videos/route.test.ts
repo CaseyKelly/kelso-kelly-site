@@ -1,14 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, POST } from './route';
-import { isKnownWebhookChannel, recordWebhookActivity } from '@/lib/db';
+import { recordWebhookActivity } from '@/lib/db';
 import { channelToken } from '@/lib/webhook-token';
+import { webhookChannels } from '@/lib/webhook-channels';
 import { triggerYoutubeSyncWorkflow } from '@/lib/github-actions';
 import { sendWebhookAlert } from '@/lib/notifications';
 
 vi.mock('@/lib/db', () => ({
-  isKnownWebhookChannel: vi.fn(),
   recordWebhookActivity: vi.fn(),
+}));
+vi.mock('@/lib/webhook-channels', () => ({
+  webhookChannels: { verify: vi.fn() },
 }));
 vi.mock('@/lib/github-actions', () => ({
   triggerYoutubeSyncWorkflow: vi.fn(),
@@ -20,7 +23,7 @@ vi.mock('@/lib/notifications', () => ({
 const mockedTrigger = vi.mocked(triggerYoutubeSyncWorkflow);
 const mockedAlert = vi.mocked(sendWebhookAlert);
 
-const mockedIsKnownChannel = vi.mocked(isKnownWebhookChannel);
+const mockedVerify = vi.mocked(webhookChannels.verify);
 const mockedRecordActivity = vi.mocked(recordWebhookActivity);
 
 // Headers Google sends on every notification for a channel we created
@@ -40,7 +43,7 @@ function makeRequest(headers: Record<string, string>) {
 
 beforeEach(() => {
   vi.stubEnv('GOOGLE_PRIVATE_KEY', 'test-private-key');
-  mockedIsKnownChannel.mockReset().mockResolvedValue(true);
+  mockedVerify.mockReset().mockResolvedValue(true);
   mockedRecordActivity.mockReset().mockResolvedValue(undefined);
   mockedTrigger.mockReset();
   mockedAlert.mockReset().mockResolvedValue(undefined);
@@ -96,26 +99,16 @@ describe('POST /api/webhook-drive-videos', () => {
 
   it('verifies the notification against the stored channel', async () => {
     await POST(makeRequest({ 'x-goog-resource-state': 'change' }));
-    expect(mockedIsKnownChannel).toHaveBeenCalledWith('channel-1', 'resource-1', 'drive');
+    expect(mockedVerify).toHaveBeenCalledWith(expect.any(Headers), 'videos');
   });
 
   it('rejects a notification from an unknown channel without doing any work', async () => {
-    mockedIsKnownChannel.mockResolvedValue(false);
+    mockedVerify.mockResolvedValue(false);
     const response = await POST(makeRequest({ 'x-goog-resource-state': 'change' }));
     expect(response.status).toBe(403);
     expect(mockedTrigger).not.toHaveBeenCalled();
   });
 
-  it('rejects a notification with no channel headers without hitting the database', async () => {
-    const request = new NextRequest('http://localhost/api/webhook-drive-videos', {
-      method: 'POST',
-      headers: { 'x-goog-resource-state': 'change' },
-    });
-    const response = await POST(request);
-    expect(response.status).toBe(403);
-    expect(mockedIsKnownChannel).not.toHaveBeenCalled();
-    expect(mockedTrigger).not.toHaveBeenCalled();
-  });
   describe('activity tracking', () => {
     it('records the handshake for a sync-confirmation message', async () => {
       await POST(makeRequest(syncHeaders()));
@@ -142,7 +135,7 @@ describe('POST /api/webhook-drive-videos', () => {
     });
 
     it('records a rejection for an unknown channel', async () => {
-      mockedIsKnownChannel.mockResolvedValue(false);
+      mockedVerify.mockResolvedValue(false);
       await POST(makeRequest({ 'x-goog-resource-state': 'update' }));
       expect(mockedRecordActivity).toHaveBeenCalledExactlyOnceWith('webhook-drive-videos', 'rejected');
     });

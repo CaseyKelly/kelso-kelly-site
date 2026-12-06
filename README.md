@@ -150,14 +150,14 @@ src/
 │   └── api/
 │       ├── webhook-*/     # Google push-notification receivers
 │       ├── sync-*/        # Sync triggers (cron + manual)
-│       ├── cron/          # Webhook renewal + self-healing
+│       ├── cron/          # Webhook channel reconcile + sync log cleanup
 │       ├── contact/       # Contact form → Resend
 │       └── revalidate/    # On-demand ISR
 ├── components/            # Layout + UI primitives
 └── lib/
     ├── sync.ts            # Calendar, photo, and video sync pipelines
     ├── db.ts              # Typed Neon queries + change-detecting upserts
-    ├── webhooks.ts        # Subscription setup, renewal, recovery
+    ├── webhook-channels/  # Webhook channel renewal, recovery, verification
     ├── image-optimizer.ts # Sharp + HEIC → WebP
     └── google-*.ts        # Google API clients
 scripts/                   # YouTube uploader, Neon HTTP bridge, image tools

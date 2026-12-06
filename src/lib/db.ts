@@ -493,82 +493,6 @@ export async function cleanupOldSyncLogs(daysToKeep = 30): Promise<number> {
   return result.length;
 }
 
-export interface DbWebhookChannel {
-  id: number;
-  channel_id: string;
-  resource_type: 'calendar' | 'drive';
-  resource_id: string;
-  expiration: number;
-  webhook_url: string | null;
-  folder_id: string | null;
-  last_renewed_at: Date | null;
-  renewal_failures: number;
-  created_at: Date;
-}
-
-export async function upsertWebhookChannel(channel: {
-  channel_id: string;
-  resource_type: 'calendar' | 'drive';
-  resource_id: string;
-  expiration: number;
-  webhook_url?: string;
-  folder_id?: string;
-}) {
-  const webhookUrl =
-    channel.webhook_url ||
-    (channel.resource_type === 'calendar'
-      ? 'https://kelso-kelly-site.vercel.app/api/webhook-calendar'
-      : 'https://kelso-kelly-site.vercel.app/api/webhook-drive');
-
-  return sql`
-    INSERT INTO webhook_channels (channel_id, resource_type, resource_id, expiration, webhook_url, folder_id, last_renewed_at, renewal_failures)
-    VALUES (${channel.channel_id}, ${channel.resource_type}, ${channel.resource_id}, ${channel.expiration}, ${webhookUrl}, ${channel.folder_id || null}, NOW(), 0)
-    ON CONFLICT (channel_id)
-    DO UPDATE SET
-      resource_type = EXCLUDED.resource_type,
-      resource_id = EXCLUDED.resource_id,
-      expiration = EXCLUDED.expiration,
-      webhook_url = EXCLUDED.webhook_url,
-      folder_id = EXCLUDED.folder_id,
-      last_renewed_at = NOW(),
-      renewal_failures = 0
-    RETURNING *
-  `;
-}
-
-export async function getWebhookChannels(): Promise<DbWebhookChannel[]> {
-  const result = await sql`
-    SELECT * FROM webhook_channels
-    ORDER BY expiration ASC
-  `;
-  // expiration is BIGINT - some drivers return that as a string, so
-  // normalize it to a number here rather than making every caller guard.
-  return (result as DbWebhookChannel[]).map((row) => ({
-    ...row,
-    expiration: Number(row.expiration),
-  }));
-}
-
-/**
- * Whether a push notification's channel/resource IDs match a channel we created.
- * Webhook URLs are public, so this is what stops a forged notification from
- * triggering a sync: only Google (and our DB) know a live channel's resource ID.
- */
-export async function isKnownWebhookChannel(
-  channelId: string,
-  resourceId: string,
-  resourceType: DbWebhookChannel['resource_type']
-): Promise<boolean> {
-  const result = await sql`
-    SELECT 1 FROM webhook_channels
-    WHERE channel_id = ${channelId}
-      AND resource_id = ${resourceId}
-      AND resource_type = ${resourceType}
-    LIMIT 1
-  `;
-  return result.length > 0;
-}
-
 /** A Google push-notification receiver route, named by its path under /api */
 export type WebhookEndpoint = 'webhook-calendar' | 'webhook-drive' | 'webhook-drive-videos';
 
@@ -627,13 +551,6 @@ export async function getWebhookActivity(): Promise<DbWebhookActivity[]> {
     ORDER BY endpoint ASC
   `;
   return result as DbWebhookActivity[];
-}
-
-export async function deleteWebhookChannel(channelId: string) {
-  return sql`
-    DELETE FROM webhook_channels 
-    WHERE channel_id = ${channelId}
-  `;
 }
 
 export interface ContactRateLimitResult {

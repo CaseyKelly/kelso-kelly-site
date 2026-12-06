@@ -79,6 +79,8 @@ CREATE TABLE IF NOT EXISTS webhook_channels (
 );
 
 ALTER TABLE webhook_channels ADD COLUMN IF NOT EXISTS folder_id VARCHAR(255);
+-- Which Watch target the channel serves: calendar ID or Drive folder ID (see db/migrations/003)
+ALTER TABLE webhook_channels ADD COLUMN IF NOT EXISTS resource_key VARCHAR(255);
 
 CREATE INDEX IF NOT EXISTS idx_webhook_channels_expiration ON webhook_channels(expiration);
 

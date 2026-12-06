@@ -47,8 +47,8 @@ Google webhooks trigger syncs in real time; Vercel cron jobs are the fallback:
 - **Calendar sync**: Every 2 hours (`/api/sync-calendar`)
 - **Photos sync**: Every 6 hours (`/api/sync-photos`)
 - **Videos sync**: Every 4 hours (`/api/sync-videos`)
-- **Webhook renewal**: Daily at 00:00 UTC (`/api/cron/renew-webhooks`)
-- **Drive webhook renewal + self-healing**: Every 12 hours (`/api/cron/renew-drive-webhooks`)
+- **Webhook channel reconcile** (renew, create missing, retire stale): Every 12 hours (`/api/cron/reconcile-webhooks`)
+- **Sync log cleanup**: Daily at 00:00 UTC (`/api/cron/cleanup-sync-logs`)
 
 Cron jobs are defined in `vercel.json`.
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cleanupAllWebhooks, initializeWebhooks } from '@/lib/webhooks';
+import { webhookChannels } from '@/lib/webhook-channels';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,18 +23,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // Clean up all webhooks
     console.log('Starting webhook cleanup...');
-    const cleanup = await cleanupAllWebhooks();
+    const cleanup = await webhookChannels.stopAll();
 
     let setup = null;
     if (reinitialize) {
       // Re-setup webhooks immediately after cleanup
       console.log('Re-initializing webhooks after cleanup...');
-      setup = await initializeWebhooks('https://kelso-kelly-site.vercel.app');
+      setup = await webhookChannels.reconcile();
     }
 
     // Determine overall success based on cleanup and setup results
     const cleanupSuccess = cleanup.failed === 0;
-    const setupSuccess = !setup || setup.errors.length === 0;
+    const setupSuccess = !setup || setup.ok;
     const overallSuccess = cleanupSuccess && setupSuccess;
 
     // Build detailed message
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           parts.push(`cleanup had ${cleanup.failed} failure(s)`);
         }
         if (!setupSuccess) {
-          parts.push(`re-initialization had ${setup!.errors.length} error(s)`);
+          parts.push(`re-initialization had ${setup!.failed.length} error(s)`);
         }
         message = `Cleaned up ${cleanup.deleted} webhooks, but ${parts.join(' and ')}`;
       }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isKnownWebhookChannel } from '@/lib/db';
+import { webhookChannels } from '@/lib/webhook-channels';
 import { syncPhotos } from '@/lib/sync';
 import { sendWebhookAlert } from '@/lib/notifications';
 
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true });
     }
 
-    if (!channelId || !resourceId || !(await isKnownWebhookChannel(channelId, resourceId, 'drive'))) {
+    if (!(await webhookChannels.verify(request.headers, 'photos'))) {
       console.warn('Drive webhook rejected: unknown channel', { channelId, resourceId });
       return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
     }

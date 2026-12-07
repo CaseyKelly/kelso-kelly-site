@@ -62,7 +62,7 @@ npm run test:e2e         # needs Postgres; builds the app itself
 
 ### Claude code review
 
-`.github/workflows/claude-code-review.yml` reviews each non-draft PR to `main` once (on open or ready-for-review) with the `mattpocock-skills:code-review` skill and posts one PR comment. Add the `claude-review` label to re-review after more pushes; the job removes it again. Fork and bot (Renovate) PRs are skipped. It authenticates with Claude workload identity federation (no API key secret), so the federation rule in the Claude Console must accept `repo:CaseyKelly/kelso-kelly-site:pull_request`. The plugin and action are pinned to commits; bump them deliberately.
+`.github/workflows/claude-code-review.yml` reviews each non-draft PR to `main` once (on open or ready-for-review) with the `mattpocock-skills:code-review` skill and posts one PR comment. Add the `claude-review` label to re-review after more pushes; the job removes it again. Fork and bot (Renovate) PRs are skipped. It runs on the repo owner's Claude Max subscription through the `CLAUDE_CODE_OAUTH_TOKEN` repository secret (create it with `claude setup-token`, save it with `gh secret set CLAUDE_CODE_OAUTH_TOKEN`; it lasts about a year), so reviews count against the subscription's usage limits rather than API credits. Without the secret, or when the usage limit is hit mid-review, the job fails and prints Claude's error; add the label later to retry. It also fails if Claude exits without running or without posting the review comment. The plugin and action are pinned to commits; bump them deliberately.
 
 ## Architecture Overview
 

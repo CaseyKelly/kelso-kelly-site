@@ -29,7 +29,7 @@ npm run typecheck    # Type check (tsc --noEmit)
 npm run format       # Format with Prettier (format:check to verify only)
 ```
 
-Node 24 (`engines.node` in `package.json`, which CI also reads). Install with `npm ci`; never hand-edit `package-lock.json`, regenerate it with `npm install`.
+Node 26 (`engines.node` in `package.json`, which CI also reads), with the npm 11 it ships. Install with `npm ci`; never hand-edit `package-lock.json`, regenerate it with `npm install`.
 
 ### Testing
 

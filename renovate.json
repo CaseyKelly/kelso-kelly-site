@@ -7,6 +7,12 @@
   "prConcurrentLimit": 0,
   "rebaseWhen": "behind-base-branch",
   "minimumReleaseAge": "1 day",
+  "description": [
+    "constraints.npm: update package-lock.json with npm 11, the npm that ships with Node 26 and that CI and local installs use. Without it Renovate picks the latest npm (12), whose allow-remote=none default broke lock file updates with EALLOWREMOTE on packages that bundle dependencies, such as @tailwindcss/oxide-wasm32-wasi (see https://github.com/npm/cli/issues/9800). Lift it when the project moves to npm 12."
+  ],
+  "constraints": {
+    "npm": "^11"
+  },
   "lockFileMaintenance": {
     "enabled": true
   },

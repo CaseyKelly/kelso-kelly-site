@@ -6,6 +6,8 @@
   "prHourlyLimit": 0,
   "prConcurrentLimit": 0,
   "rebaseWhen": "behind-base-branch",
+  "automerge": true,
+  "platformAutomerge": false,
   "minimumReleaseAge": "1 day",
   "description": [
     "constraints.npm: update package-lock.json with npm 11, the npm that ships with Node 26 and that CI and local installs use. Without it Renovate picks the latest npm (12), whose allow-remote=none default broke lock file updates with EALLOWREMOTE on packages that bundle dependencies, such as @tailwindcss/oxide-wasm32-wasi (see https://github.com/npm/cli/issues/9800). Lift it when the project moves to npm 12."
@@ -19,7 +21,6 @@
   "vulnerabilityAlerts": {
     "enabled": true,
     "labels": ["security"],
-    "automerge": true,
     "schedule": ["at any time"]
   },
   "packageRules": [
@@ -51,12 +52,15 @@
       "allowedVersions": "<10.0.0"
     },
     {
-      "description": "GitHub Actions - own group (so automerge isn't blocked by npm updates sharing the minor/patch group), automerge minor/patch",
+      "description": "GitHub Actions - own group, so they aren't held up by npm updates in the minor/patch group",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "github actions",
-      "automerge": true,
-      "automergeType": "pr"
+      "groupName": "github actions"
+    },
+    {
+      "description": "Major updates always need a manual merge",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
     }
   ]
 }

@@ -10,8 +10,9 @@ review misses because they're specific to this codebase.
 
 ## Postgres, not Google, is the source of truth for pages
 
-`src/lib/sync.ts` syncs Google Calendar/Drive/Sheets into Postgres (Neon),
-and pages read only from Postgres (`src/lib/db.ts`). Flag any change that:
+`src/lib/content-sync/` syncs Google Calendar/Drive/Sheets into Postgres
+(Neon), and pages read only from Postgres (`src/lib/db.ts`). Flag any change
+that:
 
 - Has a page or component fetch data directly from a Google API instead of
   from the database — that breaks the "database is the source of truth"
@@ -21,14 +22,14 @@ and pages read only from Postgres (`src/lib/db.ts`). Flag any change that:
 
 ## The upsert change-detection pattern must be preserved
 
-Every `upsert*` function in `src/lib/db.ts` (`upsertEvent`, `upsertPhoto`,
-`upsertVideo`) uses the same shape:
+Every `upsert*` function in `src/lib/content-sync/store.ts` (`upsertShow`,
+`upsertPhoto`, `upsertVideo`) uses the same shape:
 
 ```sql
 INSERT INTO table (...) VALUES (...)
 ON CONFLICT (natural_key) DO UPDATE SET ...
 WHERE table.col IS DISTINCT FROM EXCLUDED.col OR ...
-RETURNING *, (xmax = 0) AS inserted
+RETURNING (xmax = 0) AS inserted
 ```
 
 The `WHERE ... IS DISTINCT FROM` clause is intentional: it skips the UPDATE
@@ -39,39 +40,23 @@ existing one:
 
 - Confirm the `WHERE` clause covers every column being updated (a missed
   column means changes to that column alone won't be detected).
-- Confirm the function still returns `{ action, <entity> }` with the same
-  three-state `action`, not just a boolean.
-- If a `result.length === 0` branch is used to detect "unchanged", confirm it
-  re-fetches the existing row (see `upsertEvent`) rather than assuming the
-  caller doesn't need it.
+- Confirm the function still returns the three-state `WriteAction`, not just a
+  boolean.
 
-## Sync loops handle per-item failure differently — don't assume they're uniform
+## Every content type follows the same sync rules
 
-The three sync functions in `src/lib/sync.ts` are **not** symmetric in how
-they handle a single bad item:
+`runContentSync` in `src/lib/content-sync/run.ts` holds the rules for shows,
+photos and videos (listed under "Sync System" in `CLAUDE.md`). Flag a change
+that:
 
-- `syncPhotos` wraps each file in its own `try/catch`, incrementing
-  `errorCount` and continuing to the next file — one bad image (unsupported
-  format, optimize failure) doesn't abort the rest of the sync.
-- `syncVideos` wraps the per-item `upsertVideo` call in `try/catch` but
-  deliberately **re-throws**, failing the whole sync run on the first bad
-  row.
-- `syncCalendarEvents` has no per-item `try/catch` around `upsertEvent` at
-  all — an error there propagates straight to the function-level catch,
-  failing the whole sync.
-
-When reviewing a change to one of these loops, check that it preserves (or
-deliberately and correctly changes) that pipeline's existing
-failure-isolation behavior, and that `logSync(...)`/`SyncResult` still
-reflect the outcome accurately. Also flag:
-
-- Deletion logic that doesn't carry a safety guard analogous to the one in
-  `syncCalendarEvents` (skips bulk deletion when it would remove ≥5 items
-  _and_ >20% of existing rows) — bulk deletes from a sync diff are usually a
-  sign of a pagination or API bug, not real user intent.
-- Removing or weakening throttling (`shouldSync(...)`) without a `force`
-  override for webhook-triggered calls — cron and webhook paths both call
-  these functions and rely on throttling to avoid redundant work.
+- Gives one content type its own version of a rule instead of changing it for
+  all three.
+- Stops the run at the first bad item, or reports success when an item failed.
+- Lets a run remove items after a failed or partial Source listing, or
+  weakens the Removal guard. Bulk removals are usually a sign of a pagination
+  or API bug, not real user intent.
+- Throttles push or manual runs. Only cron runs are throttled.
+- Imports `image-optimizer` statically (every sync route would load sharp).
 
 ## API routes: auth and response shape
 
@@ -122,7 +107,7 @@ component:
 
 New photos go through `downloadFile` → `optimizeImage` (Sharp, resize to
 max 1920px, WebP, 85% quality) → Vercel Blob upload, in that order (see
-`syncPhotos` in `src/lib/sync.ts` and `src/lib/image-optimizer.ts`).
+`src/lib/content-sync/blob-photo-assets.ts` and `src/lib/image-optimizer.ts`).
 Existing photos intentionally skip re-download/re-optimize/re-upload and
 only refresh metadata — flag a change that re-processes existing photos on
 every sync, since that's an expensive, deliberately-avoided cost.

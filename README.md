@@ -48,7 +48,7 @@ flowchart LR
     subgraph Vercel["Vercel"]
         WH[Webhook receivers]
         CRON[Cron fallbacks]
-        SYNC[Sync engine<br/>src/lib/sync.ts]
+        SYNC[Sync engine<br/>src/lib/content-sync]
         IMG[Sharp image pipeline<br/>HEIC → WebP]
         APP[Next.js 16 App Router<br/>Server Components]
     end
@@ -86,7 +86,7 @@ Google Calendar and Drive push change notifications to webhook endpoints the mom
 
 ### 🔁 Belt-and-suspenders delivery
 
-Webhooks handle the fast path and Vercel cron jobs act as a safety net, so a dropped notification never means stale content. A database-backed throttle (`sync_log`) keeps webhook bursts from stampeding the sync, and because it lives in Postgres it still works across serverless cold starts.
+Webhooks handle the fast path and Vercel cron jobs act as a safety net, so a dropped notification never means stale content. Cron runs skip a sync that finished in the last 5 minutes. That check reads `sync_log` in Postgres, so it works across serverless cold starts. If a sync would remove a large share of the site's content at once, it keeps the content and emails an alert, because that usually means Google was read wrongly.
 
 ### 🧠 Idempotent upserts that know what changed
 
@@ -96,7 +96,7 @@ Every sync uses a single SQL statement that inserts, updates, **or does nothing*
 INSERT INTO events (...) VALUES (...)
 ON CONFLICT (google_event_id) DO UPDATE SET ...
 WHERE events.title IS DISTINCT FROM EXCLUDED.title OR ...
-RETURNING *, (xmax = 0) AS inserted
+RETURNING (xmax = 0) AS inserted
 ```
 
 Unchanged rows are skipped entirely, so `updated_at` stays meaningful and re-running a sync is always safe.
@@ -117,13 +117,13 @@ The site ships with JSON-LD structured data, a generated sitemap and `robots.txt
 
 Five CI jobs gate every pull request:
 
-| Job                  | What it covers                                                                                                                                       |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Lint + typecheck** | ESLint and strict `tsc --noEmit`                                                                                                                     |
-| **Unit tests**       | Vitest + Testing Library for the sync engine, Google API clients, image optimizer, webhooks, throttling, and React components, with coverage reports |
-| **DB integration**   | Runs the real upsert SQL against a **Postgres 18** service container                                                                                 |
-| **Build**            | Full `next build`                                                                                                                                    |
-| **E2E**              | Playwright drives Chromium through every page, backed by a seeded Postgres                                                                           |
+| Job                  | What it covers                                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Lint + typecheck** | ESLint and strict `tsc --noEmit`                                                                                                    |
+| **Unit tests**       | Vitest + Testing Library for Google API clients, image optimizer, webhooks, API routes, and React components, with coverage reports |
+| **DB integration**   | Runs the sync engine and its real SQL against a **Postgres 18** service container                                                   |
+| **Build**            | Full `next build`                                                                                                                   |
+| **E2E**              | Playwright drives Chromium through every page, backed by a seeded Postgres                                                          |
 
 **The interesting bit:** the Neon serverless driver only talks HTTP to Neon's hosted proxy. It has no way to connect to a plain Postgres instance. Rather than mock the database layer (and stop testing the SQL that matters most), [`scripts/neon-http-bridge.js`](scripts/neon-http-bridge.js) reimplements Neon's `/sql` HTTP protocol on top of `pg`. That lets integration and E2E tests run the production `db.ts` code, **completely unmodified**, against a real database.
 
@@ -155,8 +155,8 @@ src/
 │       └── revalidate/    # On-demand ISR
 ├── components/            # Layout + UI primitives
 └── lib/
-    ├── sync.ts            # Calendar, photo, and video sync pipelines
-    ├── db.ts              # Typed Neon queries + change-detecting upserts
+    ├── content-sync/      # Show, photo, and video sync + change-detecting upserts
+    ├── db.ts              # Neon connection, types, and page queries
     ├── webhook-channels/  # Webhook channel renewal, recovery, verification
     ├── image-optimizer.ts # Sharp + HEIC → WebP
     └── google-*.ts        # Google API clients

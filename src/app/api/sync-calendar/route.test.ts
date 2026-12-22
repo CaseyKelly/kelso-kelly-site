@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, POST } from './route';
-import { syncCalendarEvents } from '@/lib/sync';
+import { contentSync, type SyncResult } from '@/lib/content-sync';
+import { emptyCounts } from '@/lib/content-sync/run';
 
-vi.mock('@/lib/sync', () => ({
-  syncCalendarEvents: vi.fn(),
+vi.mock('@/lib/content-sync', () => ({
+  contentSync: { run: vi.fn() },
 }));
 
 // Records each check-in's outcome the way Sentry would: 'ok' when the
@@ -26,7 +27,15 @@ vi.mock('@sentry/nextjs', () => ({
   flush: vi.fn().mockResolvedValue(true),
 }));
 
-const mockedSync = vi.mocked(syncCalendarEvents);
+const mockedSync = vi.mocked(contentSync.run);
+
+const synced: SyncResult = { success: true, outcome: 'synced', message: 'ok', details: emptyCounts() };
+const failed = (message: string): SyncResult => ({
+  success: false,
+  outcome: 'failed',
+  message,
+  details: emptyCounts(),
+});
 
 function makeRequest(headers: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/sync-calendar', { headers });
@@ -40,7 +49,7 @@ beforeEach(() => {
 
 describe('GET /api/sync-calendar', () => {
   it('runs the sync when CRON_SECRET is not configured', async () => {
-    mockedSync.mockResolvedValue({ success: true, message: 'ok' });
+    mockedSync.mockResolvedValue(synced);
     const response = await GET(makeRequest());
     expect(response.status).toBe(200);
     expect(mockedSync).toHaveBeenCalled();
@@ -55,22 +64,34 @@ describe('GET /api/sync-calendar', () => {
 
   it('accepts a matching bearer token', async () => {
     process.env.CRON_SECRET = 'super-secret';
-    mockedSync.mockResolvedValue({ success: true, message: 'ok' });
+    mockedSync.mockResolvedValue(synced);
     const response = await GET(makeRequest({ authorization: 'Bearer super-secret' }));
     expect(response.status).toBe(200);
     expect(mockedSync).toHaveBeenCalled();
   });
 
   it('returns 500 when the sync itself reports failure', async () => {
-    mockedSync.mockResolvedValue({ success: false, message: 'Calendar API down' });
+    mockedSync.mockResolvedValue(failed('Calendar API down'));
     const response = await GET(makeRequest());
     expect(response.status).toBe(500);
   });
 });
 
 describe('POST /api/sync-calendar', () => {
+  it.each([
+    ['', false],
+    ['?release-held-removals=true', true],
+  ])('with query "%s", releases held removals: %s', async (query, releaseHeldRemovals) => {
+    mockedSync.mockResolvedValue(synced);
+    await POST(new NextRequest(`http://localhost/api/sync-calendar${query}`, { method: 'POST' }));
+    expect(mockedSync).toHaveBeenCalledExactlyOnceWith('shows', {
+      trigger: 'manual',
+      releaseHeldRemovals,
+    });
+  });
+
   it('triggers a sync when CRON_SECRET is not configured', async () => {
-    mockedSync.mockResolvedValue({ success: true, message: 'ok' });
+    mockedSync.mockResolvedValue(synced);
     const response = await POST(makeRequest());
     expect(response.status).toBe(200);
   });
@@ -84,7 +105,7 @@ describe('POST /api/sync-calendar', () => {
 
   it('accepts a matching bearer token', async () => {
     process.env.CRON_SECRET = 'super-secret';
-    mockedSync.mockResolvedValue({ success: true, message: 'ok' });
+    mockedSync.mockResolvedValue(synced);
     const response = await POST(makeRequest({ authorization: 'Bearer super-secret' }));
     expect(response.status).toBe(200);
   });
@@ -98,15 +119,15 @@ describe('Sentry cron monitoring', () => {
   });
 
   it('checks in ok for a successful Vercel Cron run', async () => {
-    mockedSync.mockResolvedValue({ success: true, message: 'ok' });
+    mockedSync.mockResolvedValue(synced);
     const response = await GET(makeRequest(cronHeaders));
     expect(response.status).toBe(200);
     expect(checkIns).toEqual([{ slug: 'sync-calendar', status: 'ok' }]);
-    expect(mockedSync).toHaveBeenCalledWith({ trigger: 'cron' });
+    expect(mockedSync).toHaveBeenCalledWith('shows', { trigger: 'cron' });
   });
 
   it('checks in as failed when the sync reports failure, still returning the 500', async () => {
-    mockedSync.mockResolvedValue({ success: false, message: 'Calendar API down' });
+    mockedSync.mockResolvedValue(failed('Calendar API down'));
     const response = await GET(makeRequest(cronHeaders));
     expect(response.status).toBe(500);
     expect((await response.json()).message).toBe('Calendar API down');
@@ -120,10 +141,10 @@ describe('Sentry cron monitoring', () => {
   });
 
   it('does not check in for manual or webhook-triggered runs', async () => {
-    mockedSync.mockResolvedValue({ success: true, message: 'ok' });
+    mockedSync.mockResolvedValue(synced);
     await GET(makeRequest({ authorization: 'Bearer super-secret' }));
     await POST(makeRequest({ authorization: 'Bearer super-secret', 'user-agent': 'vercel-cron/1.0' }));
     expect(checkIns).toEqual([]);
-    expect(mockedSync).toHaveBeenNthCalledWith(1, { trigger: 'manual' });
+    expect(mockedSync).toHaveBeenNthCalledWith(1, 'shows', { trigger: 'manual' });
   });
 });

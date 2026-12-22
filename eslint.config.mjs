@@ -30,6 +30,25 @@ const eslintConfig = defineConfig([
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // Importing image-optimizer statically makes every route that reaches the
+    // content sync module load sharp and its native binary. Use import().
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/lib/image-optimizer.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/image-optimizer', 'sharp'],
+              message: 'Load image-optimizer with `await import()` so only photo runs load sharp.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

@@ -1,36 +1,39 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, POST } from './route';
-import { syncVideos } from '@/lib/sync';
+import { contentSync, type SyncResult } from '@/lib/content-sync';
+import { emptyCounts } from '@/lib/content-sync/run';
 
-vi.mock('@/lib/sync', () => ({
-  syncVideos: vi.fn(),
+vi.mock('@/lib/content-sync', () => ({
+  contentSync: { run: vi.fn() },
 }));
 
-const mockedSync = vi.mocked(syncVideos);
+const mockedSync = vi.mocked(contentSync.run);
+
+const synced: SyncResult = { success: true, outcome: 'synced', message: 'ok', details: emptyCounts() };
 
 beforeEach(() => {
   mockedSync.mockReset();
-  mockedSync.mockResolvedValue({ success: true, message: 'ok' });
+  mockedSync.mockResolvedValue(synced);
   delete process.env.CRON_SECRET;
 });
 
 describe('POST /api/sync-videos', () => {
-  it('passes force=true through when the query param is set', async () => {
-    const request = new NextRequest('http://localhost/api/sync-videos?force=true', { method: 'POST' });
-    await POST(request);
-    expect(mockedSync).toHaveBeenCalledWith({ force: true });
+  it.each([
+    ['', false],
+    ['?release-held-removals=true', true],
+  ])('with query "%s", releases held removals: %s', async (query, releaseHeldRemovals) => {
+    mockedSync.mockResolvedValue(synced);
+    await POST(new NextRequest(`http://localhost/api/sync-videos${query}`, { method: 'POST' }));
+    expect(mockedSync).toHaveBeenCalledExactlyOnceWith('videos', {
+      trigger: 'manual',
+      releaseHeldRemovals,
+    });
   });
 
-  it('defaults to force=false when the query param is absent', async () => {
-    const request = new NextRequest('http://localhost/api/sync-videos', { method: 'POST' });
-    await POST(request);
-    expect(mockedSync).toHaveBeenCalledWith({ force: false });
-  });
-
-  it('rejects an incorrect CRON_SECRET bearer token, even with force=true', async () => {
+  it('rejects an incorrect CRON_SECRET bearer token', async () => {
     process.env.CRON_SECRET = 'super-secret';
-    const request = new NextRequest('http://localhost/api/sync-videos?force=true', {
+    const request = new NextRequest('http://localhost/api/sync-videos', {
       method: 'POST',
       headers: { authorization: 'Bearer wrong' },
     });
@@ -41,10 +44,10 @@ describe('POST /api/sync-videos', () => {
 });
 
 describe('GET /api/sync-videos', () => {
-  it('ignores the force query param (only POST supports it) and records a manual trigger', async () => {
-    const request = new NextRequest('http://localhost/api/sync-videos?force=true');
+  it('records a manual trigger for any other request', async () => {
+    const request = new NextRequest('http://localhost/api/sync-videos');
     await GET(request);
-    expect(mockedSync).toHaveBeenCalledWith({ trigger: 'manual' });
+    expect(mockedSync).toHaveBeenCalledWith('videos', { trigger: 'manual' });
   });
 
   it('records a cron trigger for a Vercel Cron request', async () => {
@@ -52,7 +55,7 @@ describe('GET /api/sync-videos', () => {
       headers: { 'user-agent': 'vercel-cron/1.0' },
     });
     await GET(request);
-    expect(mockedSync).toHaveBeenCalledWith({ trigger: 'cron' });
+    expect(mockedSync).toHaveBeenCalledWith('videos', { trigger: 'cron' });
   });
 
   it('rejects an incorrect CRON_SECRET bearer token', async () => {

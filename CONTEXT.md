@@ -2,6 +2,28 @@
 
 The website for musician Kelso Kelly. Shows, photos and videos are managed in Google Calendar, Drive and Sheets; the site keeps its own copy in sync and listens for Google push notifications so changes appear quickly.
 
+## Content sync
+
+**Source**:
+The Google resource one kind of content is managed in: the show calendar, the photos folder or the Videos sheet. The Source is always right and the site's copy follows it. The videos folder is not a Source; it holds raw uploads on their way to YouTube.
+_Avoid_: provider, feed, origin
+
+**Content sync**:
+Bringing the site's copy of one kind of content (shows, photos or videos) into line with its Source: adding what is new, updating what changed and removing what is gone.
+_Avoid_: import, refresh, reconcile (reserved for Channels)
+
+**Content sync run**:
+One pass of Content sync for one kind of content, started by a push notification, a schedule or a person.
+_Avoid_: job, sync job, pass
+
+**Removal guard**:
+The rule that stops a Content sync run from removing a large share of the site's copy at once, because that usually means the Source was read wrongly, not that the content is gone.
+_Avoid_: deletion threshold, safety check, bulk-delete protection
+
+**Held removal**:
+Removals a Content sync run found but did not apply because the Removal guard stopped them. They are held again on every run until a person releases them or the items reappear in the Source.
+_Avoid_: skipped deletion, blocked delete, pending delete
+
 ## Push notifications
 
 **Watch target**:

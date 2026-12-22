@@ -4,7 +4,8 @@ import { POST } from './route';
 import { recordWebhookActivity } from '@/lib/db';
 import { channelToken } from '@/lib/webhook-token';
 import { webhookChannels } from '@/lib/webhook-channels';
-import { syncCalendarEvents } from '@/lib/sync';
+import { contentSync, type SyncResult } from '@/lib/content-sync';
+import { emptyCounts } from '@/lib/content-sync/run';
 
 vi.mock('@/lib/db', () => ({
   recordWebhookActivity: vi.fn(),
@@ -12,11 +13,19 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/webhook-channels', () => ({
   webhookChannels: { verify: vi.fn() },
 }));
-vi.mock('@/lib/sync', () => ({
-  syncCalendarEvents: vi.fn(),
+vi.mock('@/lib/content-sync', () => ({
+  contentSync: { run: vi.fn() },
 }));
 
-const mockedSync = vi.mocked(syncCalendarEvents);
+const mockedSync = vi.mocked(contentSync.run);
+
+const synced: SyncResult = { success: true, outcome: 'synced', message: 'ok', details: emptyCounts() };
+const failed = (message: string): SyncResult => ({
+  success: false,
+  outcome: 'failed',
+  message,
+  details: emptyCounts(),
+});
 
 const mockedVerify = vi.mocked(webhookChannels.verify);
 const mockedRecordActivity = vi.mocked(recordWebhookActivity);
@@ -52,28 +61,22 @@ describe('POST /api/webhook-calendar', () => {
     expect(mockedSync).not.toHaveBeenCalled();
   });
 
-  it('triggers a forced sync on a real change notification', async () => {
-    mockedSync.mockResolvedValue({ success: true, message: 'synced', details: { created: 1 } });
+  it('triggers a sync on a real change notification', async () => {
+    mockedSync.mockResolvedValue(synced);
     const response = await POST(makeRequest({ 'x-goog-resource-state': 'exists' }));
     const json = await response.json();
-    expect(mockedSync).toHaveBeenCalledWith({ force: true, trigger: 'webhook' });
+    expect(mockedSync).toHaveBeenCalledWith('shows', { trigger: 'webhook' });
     expect(response.status).toBe(200);
     expect(json.synced).toBe(true);
   });
 
   it('still returns 200 when the sync reports failure, to prevent Google retry storms', async () => {
-    mockedSync.mockResolvedValue({ success: false, message: 'Calendar API down' });
+    mockedSync.mockResolvedValue(failed('Calendar API down'));
     const response = await POST(makeRequest({ 'x-goog-resource-state': 'exists' }));
     const json = await response.json();
     expect(response.status).toBe(200);
     expect(json.synced).toBe(false);
     expect(json.error).toContain('Calendar API down');
-  });
-
-  it('still returns 200 when the sync throws unexpectedly', async () => {
-    mockedSync.mockRejectedValue(new Error('unexpected crash'));
-    const response = await POST(makeRequest({ 'x-goog-resource-state': 'exists' }));
-    expect(response.status).toBe(200);
   });
 
   it('acknowledges with 200 even if header parsing/processing throws before reaching sync', async () => {
@@ -116,7 +119,7 @@ describe('POST /api/webhook-calendar', () => {
     });
 
     it('records a verified change notification', async () => {
-      mockedSync.mockResolvedValue({ success: true, message: 'synced' });
+      mockedSync.mockResolvedValue(synced);
       await POST(makeRequest({ 'x-goog-resource-state': 'exists' }));
       expect(mockedRecordActivity).toHaveBeenCalledExactlyOnceWith('webhook-calendar', 'notification');
     });

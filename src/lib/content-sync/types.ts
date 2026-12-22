@@ -1,0 +1,92 @@
+import type { DbVideo, SyncTrigger } from '@/lib/db';
+
+export type ContentType = 'shows' | 'photos' | 'videos';
+
+/** What a Source lists. `key` identifies the item in both the Source and our copy. */
+export interface SourceItem {
+  key: string;
+}
+
+export interface ShowItem extends SourceItem {
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** e.g. "7:00 PM" */
+  time: string;
+  venue?: string;
+  address?: string;
+  description?: string;
+  ticketUrl?: string;
+}
+
+export interface PhotoItem extends SourceItem {
+  filename: string;
+  mimeType: string;
+  title: string;
+  orderIndex: number;
+}
+
+/** Keyed by YouTube URL */
+export interface VideoItem extends SourceItem {
+  title: string;
+  thumbnailUrl?: string;
+  description?: string;
+  category?: NonNullable<DbVideo['category']>;
+  orderIndex?: number;
+}
+
+export interface ContentSource<Item extends SourceItem> {
+  /** The whole listing. Rejects rather than return part of it, because anything missing gets removed. */
+  list(): Promise<Item[]>;
+}
+
+export interface Sources {
+  shows: ContentSource<ShowItem>;
+  photos: ContentSource<PhotoItem>;
+  videos: ContentSource<VideoItem>;
+}
+
+/** A photo's web-ready image */
+export interface PhotoAsset {
+  url: string;
+  width: number;
+  height: number;
+}
+
+export interface PhotoAssets {
+  /** Make and host the web-ready image, or report that the file can't be decoded. Safe to repeat. */
+  store(photo: PhotoItem): Promise<PhotoAsset | 'unsupported'>;
+  remove(url: string): Promise<void>;
+}
+
+export type RunRequest =
+  | { trigger: Exclude<SyncTrigger, 'manual'>; budgetMs?: number }
+  | {
+      trigger: 'manual';
+      budgetMs?: number;
+      /** Apply the removals the Removal guard would hold */
+      releaseHeldRemovals?: boolean;
+    };
+
+export interface RunCounts {
+  listed: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  removed: number;
+  /** Removals the Removal guard stopped */
+  held: number;
+  failed: number;
+  /** Photos that couldn't be decoded */
+  unsupported: number;
+  /** New photos left for the next run because the time budget ran out */
+  deferred: number;
+}
+
+export interface SyncResult {
+  /** False only when `outcome` is 'failed' */
+  success: boolean;
+  outcome: 'synced' | 'throttled' | 'removals_held' | 'failed';
+  message: string;
+  details: RunCounts;
+}

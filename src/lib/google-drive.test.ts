@@ -117,6 +117,25 @@ describe('listImageFilesInFolder (against a mocked googleapis client)', () => {
     });
   });
 
+  it('reads every page of a large folder', async () => {
+    mockFilesList
+      .mockResolvedValueOnce({ data: { files: [{ id: 'file-1' }], nextPageToken: 'page-2' } })
+      .mockResolvedValueOnce({ data: { files: [{ id: 'file-2' }] } });
+
+    const files = await listImageFilesInFolder('folder-1');
+
+    expect(files.map((f) => f.id)).toEqual(['file-1', 'file-2']);
+    expect(mockFilesList.mock.calls[0][0].fields).toContain('nextPageToken');
+    expect(mockFilesList.mock.calls[1][0].pageToken).toBe('page-2');
+  });
+
+  it('rejects when a later page fails, rather than return part of the folder', async () => {
+    mockFilesList
+      .mockResolvedValueOnce({ data: { files: [{ id: 'file-1' }], nextPageToken: 'page-2' } })
+      .mockRejectedValueOnce(new Error('rate limited'));
+    await expect(listImageFilesInFolder('folder-1')).rejects.toThrow('rate limited');
+  });
+
   it('returns an empty array when the response has no files', async () => {
     mockFilesList.mockResolvedValue({ data: {} });
     expect(await listImageFilesInFolder('folder-1')).toEqual([]);

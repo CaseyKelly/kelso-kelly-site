@@ -4,7 +4,8 @@ import { POST } from './route';
 import { recordWebhookActivity } from '@/lib/db';
 import { channelToken } from '@/lib/webhook-token';
 import { webhookChannels } from '@/lib/webhook-channels';
-import { syncPhotos } from '@/lib/sync';
+import { contentSync, type SyncResult } from '@/lib/content-sync';
+import { emptyCounts } from '@/lib/content-sync/run';
 import { sendWebhookAlert } from '@/lib/notifications';
 
 vi.mock('@/lib/db', () => ({
@@ -13,14 +14,22 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/webhook-channels', () => ({
   webhookChannels: { verify: vi.fn() },
 }));
-vi.mock('@/lib/sync', () => ({
-  syncPhotos: vi.fn(),
+vi.mock('@/lib/content-sync', () => ({
+  contentSync: { run: vi.fn() },
 }));
 vi.mock('@/lib/notifications', () => ({
   sendWebhookAlert: vi.fn(),
 }));
 
-const mockedSync = vi.mocked(syncPhotos);
+const mockedSync = vi.mocked(contentSync.run);
+
+const synced: SyncResult = { success: true, outcome: 'synced', message: 'ok', details: emptyCounts() };
+const failed = (message: string): SyncResult => ({
+  success: false,
+  outcome: 'failed',
+  message,
+  details: emptyCounts(),
+});
 const mockedAlert = vi.mocked(sendWebhookAlert);
 
 const mockedVerify = vi.mocked(webhookChannels.verify);
@@ -58,11 +67,11 @@ describe('POST /api/webhook-drive', () => {
   });
 
   it.each(['change', 'update', 'exists', 'add', 'remove', 'trash', 'untrash'])(
-    'triggers a forced photo sync on a "%s" notification',
+    'triggers a photo sync on a "%s" notification',
     async (resourceState) => {
-      mockedSync.mockResolvedValue({ success: true, message: 'synced' });
+      mockedSync.mockResolvedValue(synced);
       const response = await POST(makeRequest({ 'x-goog-resource-state': resourceState }));
-      expect(mockedSync).toHaveBeenCalledWith({ force: true, trigger: 'webhook' });
+      expect(mockedSync).toHaveBeenCalledWith('photos', { trigger: 'webhook' });
       expect(response.status).toBe(200);
     }
   );
@@ -74,19 +83,12 @@ describe('POST /api/webhook-drive', () => {
   });
 
   it('sends a webhook alert and still returns 200 when the sync reports failure', async () => {
-    mockedSync.mockResolvedValue({ success: false, message: 'Drive API error' });
+    mockedSync.mockResolvedValue(failed('Drive API error'));
     const response = await POST(makeRequest({ 'x-goog-resource-state': 'change' }));
     expect(response.status).toBe(200);
     expect(mockedAlert).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'renewal_failed', message: expect.stringContaining('photo sync failed') })
     );
-  });
-
-  it('sends a webhook alert and still returns 200 when the sync throws', async () => {
-    mockedSync.mockRejectedValue(new Error('unexpected crash'));
-    const response = await POST(makeRequest({ 'x-goog-resource-state': 'change' }));
-    expect(response.status).toBe(200);
-    expect(mockedAlert).toHaveBeenCalled();
   });
 
   it('verifies the notification against the stored channel', async () => {
@@ -121,7 +123,7 @@ describe('POST /api/webhook-drive', () => {
     });
 
     it('records a verified change notification', async () => {
-      mockedSync.mockResolvedValue({ success: true, message: 'synced' });
+      mockedSync.mockResolvedValue(synced);
       await POST(makeRequest({ 'x-goog-resource-state': 'update' }));
       expect(mockedRecordActivity).toHaveBeenCalledExactlyOnceWith('webhook-drive', 'notification');
     });

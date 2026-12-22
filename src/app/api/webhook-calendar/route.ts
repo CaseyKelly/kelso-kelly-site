@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkWebhookDelivery } from '@/lib/webhook-delivery';
 import { reportError } from '@/lib/report-error';
-import { syncCalendarEvents } from '@/lib/sync';
+import { contentSync } from '@/lib/content-sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // Allow up to 60 seconds for calendar sync to complete
@@ -43,41 +43,28 @@ export async function POST(request: NextRequest) {
       console.log('Calendar changed, triggering sync...');
       console.log('Webhook will wait for sync to complete before responding');
 
-      try {
-        // Wait for sync to complete before responding (force=true bypasses throttling)
-        const syncStartTime = Date.now();
-        const result = await syncCalendarEvents({ force: true, trigger: 'webhook' });
-        const syncDuration = Date.now() - syncStartTime;
+      // Wait for sync to complete before responding
+      const syncStartTime = Date.now();
+      const result = await contentSync.run('shows', { trigger: 'webhook' });
+      const syncDuration = Date.now() - syncStartTime;
 
-        console.log(`Calendar sync completed in ${syncDuration}ms:`, result);
+      console.log(`Calendar sync completed in ${syncDuration}ms:`, result);
 
-        if (result.success) {
-          return NextResponse.json({
-            received: true,
-            synced: true,
-            result: result.message,
-            details: result.details,
-            duration: syncDuration,
-          });
-        } else {
-          console.error('Calendar sync failed:', result.message);
-          return NextResponse.json(
-            {
-              received: true,
-              synced: false,
-              error: result.message,
-            },
-            { status: 200 }
-          ); // Still return 200 to prevent Google retries
-        }
-      } catch (error) {
-        console.error('Calendar sync threw an error:', error);
-        reportError(error, { area: 'webhook-calendar' });
+      if (result.success) {
+        return NextResponse.json({
+          received: true,
+          synced: true,
+          result: result.message,
+          details: result.details,
+          duration: syncDuration,
+        });
+      } else {
+        console.error('Calendar sync failed:', result.message);
         return NextResponse.json(
           {
             received: true,
             synced: false,
-            error: `Sync failed: ${error}`,
+            error: result.message,
           },
           { status: 200 }
         ); // Still return 200 to prevent Google retries

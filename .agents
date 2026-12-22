@@ -148,9 +148,9 @@ curl -X POST https://kelso-kelly-site.vercel.app/api/sync-videos
 5. Verify environment variables in Vercel dashboard
 
 ### Modifying Sync Logic
-- Calendar sync: `src/lib/google-calendar.ts` and `src/lib/sync.ts`
-- Photos sync: `src/lib/google-drive.ts` and `src/lib/sync.ts`
-- Videos sync: `src/lib/google-sheets.ts` and `src/lib/sync.ts`
+- Calendar sync: `src/lib/google-calendar.ts` and `src/lib/content-sync/`
+- Photos sync: `src/lib/google-drive.ts` and `src/lib/content-sync/`
+- Videos sync: `src/lib/google-sheets.ts` and `src/lib/content-sync/`
 
 ## Development Workflow
 

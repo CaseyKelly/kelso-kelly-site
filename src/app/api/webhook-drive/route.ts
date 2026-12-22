@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkWebhookDelivery } from '@/lib/webhook-delivery';
 import { reportError } from '@/lib/report-error';
-import { syncPhotos } from '@/lib/sync';
+import { contentSync } from '@/lib/content-sync';
 import { sendWebhookAlert } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
@@ -47,61 +47,40 @@ export async function POST(request: NextRequest) {
       console.log('Drive folder changed, triggering photo sync...');
       console.log('Webhook will wait for sync to complete before responding');
 
-      try {
-        // Wait for sync to complete before responding (force=true bypasses throttling)
-        const syncStartTime = Date.now();
-        const result = await syncPhotos({ force: true, trigger: 'webhook' });
-        const syncDuration = Date.now() - syncStartTime;
+      // Wait for sync to complete before responding
+      const syncStartTime = Date.now();
+      const result = await contentSync.run('photos', { trigger: 'webhook' });
+      const syncDuration = Date.now() - syncStartTime;
 
-        console.log(`Photo sync completed in ${syncDuration}ms:`, result);
+      console.log(`Photo sync completed in ${syncDuration}ms:`, result);
 
-        if (result.success) {
-          return NextResponse.json({
-            received: true,
-            synced: true,
-            result: result.message,
-            details: result.details,
-            duration: syncDuration,
-          });
-        } else {
-          console.error('Photo sync failed:', result.message);
+      if (result.success) {
+        return NextResponse.json({
+          received: true,
+          synced: true,
+          result: result.message,
+          details: result.details,
+          duration: syncDuration,
+        });
+      } else {
+        console.error('Photo sync failed:', result.message);
 
-          // Send email alert about sync failure
-          await sendWebhookAlert({
-            type: 'renewal_failed',
-            message: 'Drive webhook triggered but photo sync failed',
-            details: {
-              error: result.message,
-              details: result.details,
-              duration: syncDuration,
-            },
-          });
-
-          return NextResponse.json(
-            {
-              received: true,
-              synced: false,
-              error: result.message,
-            },
-            { status: 200 }
-          ); // Still return 200 to prevent Google retries
-        }
-      } catch (error) {
-        console.error('Photo sync threw an error:', error);
-        reportError(error, { area: 'webhook-drive' });
-
-        // Send email alert about sync error
+        // Send email alert about sync failure
         await sendWebhookAlert({
           type: 'renewal_failed',
-          message: 'Drive webhook triggered but photo sync threw an error',
-          details: { error: String(error) },
+          message: 'Drive webhook triggered but photo sync failed',
+          details: {
+            error: result.message,
+            details: result.details,
+            duration: syncDuration,
+          },
         });
 
         return NextResponse.json(
           {
             received: true,
             synced: false,
-            error: `Sync failed: ${error}`,
+            error: result.message,
           },
           { status: 200 }
         ); // Still return 200 to prevent Google retries

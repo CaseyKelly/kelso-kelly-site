@@ -2,8 +2,8 @@
  * Per-IP rate limit for the contact form, backed by the contact_rate_limits
  * table so the limit is shared by every serverless instance.
  *
- * (src/lib/sync-throttle.ts reads the last sync time and decides in app code,
- * which is fine for crons but racy for a public endpoint, so this uses a
+ * (src/lib/content-sync checks for a recent run and then starts one, which
+ * is fine for crons but racy for a public endpoint, so this uses a
  * single atomic upsert instead.)
  */
 

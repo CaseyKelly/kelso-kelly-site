@@ -41,7 +41,7 @@ npm run test:e2e         # Playwright E2E against a production build
 ```
 
 - **Unit tests** (`*.test.ts(x)`) live next to their source. They run in the Node environment by default; component tests opt into jsdom with a `// @vitest-environment jsdom` docblock. Run one file with `npm test -- path/to/file.test.ts`.
-- **Integration tests** (`*.integration.test.ts`, `vitest.integration.config.ts`) run the real SQL in `src/lib/db.ts` against Postgres. They need `TEST_DATABASE_URL` (defaults to `postgresql://postgres:postgres@localhost:5432/postgres`, e.g. `docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:18`). Global setup applies `db/schema.sql`, truncates the app tables, and starts `scripts/neon-http-bridge.js`, which speaks Neon's `/sql` HTTP protocol over `pg` so the Neon driver works against plain Postgres. Files run serially because they share one schema.
+- **Integration tests** (`*.integration.test.ts`, `vitest.integration.config.ts`) run the real SQL (`src/lib/db.ts` and the modules' `store.ts` files) against Postgres. They need `TEST_DATABASE_URL` (defaults to `postgresql://postgres:postgres@localhost:5432/postgres`, e.g. `docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:18`). Global setup applies `db/schema.sql`, truncates the app tables, and starts `scripts/neon-http-bridge.js`, which speaks Neon's `/sql` HTTP protocol over `pg` so the Neon driver works against plain Postgres. Files run serially because they share one schema.
 - **E2E tests** (`e2e/*.spec.ts`) need the same Postgres. Playwright's `webServer` runs `scripts/e2e-server.js`, which seeds the DB from `db/schema.sql` + `db/test-seed.sql`, starts the bridge, then runs `next build` and `next start` on port 3000 (so a run takes a few minutes). In a sandbox with a preinstalled Chromium, set `PW_CHROMIUM_PATH` to its executable instead of running `npx playwright install`.
 
 ### Before you push
@@ -78,25 +78,34 @@ The site uses a **webhook-based sync architecture** where Google services are th
 
 ### Sync System
 
-Three parallel sync pipelines in `src/lib/sync.ts`:
+`src/lib/content-sync/` owns content sync (terms in `CONTEXT.md`). `contentSync.run(type, request)` is the only entry point, with `type` one of:
 
-- **Calendar Events** (`syncCalendarEvents`): Fetches from Google Calendar API → upserts to `events` table
-- **Photos** (`syncPhotos`): Downloads from Google Drive → optimizes images → uploads to Vercel Blob → upserts to `photos` table
-- **Videos** (`syncVideos`): Fetches from Google Sheets → upserts to `videos` table
+- **`'shows'`**: Google Calendar → `events` table (logged to `sync_log` as `calendar`)
+- **`'photos'`**: Google Drive folder → optimized image in Vercel Blob → `photos` table
+- **`'videos'`**: Google Sheet → `videos` table
 
-Each sync function returns a `SyncResult` with success status, message, and details. Each takes `{ force?, trigger? }`. `trigger` (`'webhook' | 'cron' | 'manual'`, default `'manual'`) is written to `sync_log.triggered_by`: webhook receivers pass `'webhook'`, and the sync routes' GET handlers pass `syncTriggerFor(request)` (`'cron'` for `user-agent: vercel-cron`).
+Every type follows the same rules, in `run.ts`:
+
+1. **Throttle**: a cron run is skipped if a run of that type completed in the last 5 minutes. Push and manual runs always go ahead.
+2. **List** the whole Source. If that fails, nothing is written or removed.
+3. **Write** each item. One that fails is reported and counted, the rest carry on, and the run fails at the end. New photos not started within the time budget (`budgetMs`, 45s by default) are deferred to the next run.
+4. **Remove** what the Source no longer lists, unless the Removal guard holds it: 5 or more items and over 20% of what's stored, or an empty listing. A held removal doesn't fail the run. It is logged as `removals_held`, reported to Sentry on every run, and emailed when the previous run wasn't holding any. To apply it, `POST` to the sync route with `?release-held-removals=true`.
+
+`run()` never rejects. It returns a `SyncResult` (`success`, `outcome`, `message`, `details`). `request.trigger` (`'webhook' | 'cron' | 'manual'`) is written to `sync_log.triggered_by`; the sync routes' GET handlers use `syncTriggerFor(request)` (`'cron'` for `user-agent: vercel-cron`).
+
+The module owns its SQL (`store.ts`), not `db.ts`, which only prunes old `sync_log` rows. It has two seams, each with a production adapter and a fake: a `ContentSource` per type (`google-sources.ts`) and `PhotoAssets` (`blob-photo-assets.ts`). The integration tests run it against real Postgres with the fakes. `image-optimizer` must only be loaded with `await import()`, so only photo runs load sharp; ESLint enforces this.
 
 ### Database Patterns
 
 All database operations use the Neon serverless driver with SQL template tags. Key patterns:
 
-**Upsert with change detection**: The `upsert*` functions (e.g., `upsertEvent`, `upsertPhoto`) use `ON CONFLICT ... DO UPDATE` with a `WHERE` clause that only updates if data has changed:
+**Upsert with change detection**: The `upsert*` functions in `src/lib/content-sync/store.ts` (e.g., `upsertShow`, `upsertPhoto`) use `ON CONFLICT ... DO UPDATE` with a `WHERE` clause that only updates if data has changed:
 
 ```sql
 ON CONFLICT (google_event_id)
 DO UPDATE SET ...
 WHERE events.title IS DISTINCT FROM EXCLUDED.title OR ...
-RETURNING *, (xmax = 0) AS inserted
+RETURNING (xmax = 0) AS inserted
 ```
 
 This pattern:
@@ -242,7 +251,7 @@ Prefix database types with `Db`: `DbEvent`, `DbPhoto`, `DbVideo` (defined in `sr
 
 - **API Routes**: Return JSON with appropriate status codes
 - **Server Components**: Use graceful degradation (empty arrays, fallback UI)
-- **Library functions**: Return `SyncResult` objects with `{ success, message, details? }`
+- **Library functions**: `contentSync.run()` returns a `SyncResult` instead of throwing
 
 ### Import Order
 
@@ -266,8 +275,8 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 
 ## Key Files
 
-- `src/lib/db.ts` - Database connection, types, and helper functions
-- `src/lib/sync.ts` - Sync logic for calendar, photos, videos
+- `src/lib/db.ts` - Database connection, types, page queries, and webhook activity and rate-limit queries
+- `src/lib/content-sync/` - Content sync for shows, photos and videos: run rules, sync SQL, Google adapters
 - `src/lib/google-calendar.ts` - Google Calendar API integration
 - `src/lib/google-drive.ts` - Google Drive API integration
 - `src/lib/google-sheets.ts` - Google Sheets API integration

@@ -3,7 +3,7 @@
 /**
  * Uploads new videos from a Google Drive folder to YouTube, then inserts
  * the resulting title + URL as row 3 of the Google Sheet that feeds the
- * site's existing video sync (see src/lib/sync.ts -> syncVideos), so new
+ * site's existing video sync (see src/lib/content-sync/), so new
  * uploads appear right after the pinned first video rather than at the bottom.
  *
  * Intended to run on a schedule via GitHub Actions (see
@@ -15,7 +15,7 @@
  *   GOOGLE_SERVICE_ACCOUNT_EMAIL, GOOGLE_PRIVATE_KEY  - Drive read + Sheet write
  *     (the service account needs Editor access on the Sheet, not just Viewer)
  *   GOOGLE_DRIVE_VIDEOS_FOLDER_ID  - Drive folder to watch for new videos
- *   GOOGLE_VIDEOS_SHEET_ID         - Sheet consumed by syncVideos()
+ *   GOOGLE_VIDEOS_SHEET_ID         - Sheet the site's video sync reads
  *   YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN
  *     - see scripts/get-youtube-refresh-token.js
  *   DATABASE_URL - tracks which Drive files are already uploaded
@@ -116,9 +116,7 @@ async function triggerSiteVideoSync() {
   }
 
   const siteUrl = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
-  // force=true bypasses syncVideos()' 3-minute throttle, which would otherwise
-  // answer 200 without reading the sheet if another sync ran just before.
-  const syncUrl = `${siteUrl}/api/sync-videos?force=true`;
+  const syncUrl = `${siteUrl}/api/sync-videos`;
   console.log(`Triggering site video sync at ${syncUrl}...`);
   try {
     const response = await fetch(syncUrl, {

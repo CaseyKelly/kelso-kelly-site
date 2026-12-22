@@ -72,22 +72,30 @@ export async function listFilesInFolder(folderId: string, mimeTypeFilter?: strin
 }
 
 /**
- * List all image files in a folder
+ * List all image files directly in a folder (not its subfolders), across every page
  */
 export async function listImageFilesInFolder(folderId: string): Promise<DriveFile[]> {
   const drive = getDriveClient();
+  const files: DriveFile[] = [];
+  let pageToken: string | undefined;
 
   try {
     const query = `'${folderId}' in parents and trashed = false and (mimeType contains 'image/')`;
 
-    const response = await drive.files.list({
-      q: query,
-      fields: 'files(id, name, mimeType, createdTime, modifiedTime, size)',
-      orderBy: 'modifiedTime desc',
-      pageSize: 1000,
-    });
+    do {
+      const response = await drive.files.list({
+        q: query,
+        fields: 'nextPageToken, files(id, name, mimeType, createdTime, modifiedTime, size)',
+        orderBy: 'modifiedTime desc',
+        pageSize: 1000,
+        pageToken,
+      });
 
-    return (response.data.files || []) as DriveFile[];
+      files.push(...((response.data.files || []) as DriveFile[]));
+      pageToken = response.data.nextPageToken ?? undefined;
+    } while (pageToken);
+
+    return files;
   } catch (error) {
     console.error('Error listing image files from Google Drive:', error);
     throw new Error(`Failed to list image files from folder: ${error}`);

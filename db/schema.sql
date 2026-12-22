@@ -57,7 +57,7 @@ CREATE INDEX IF NOT EXISTS idx_videos_youtube_url ON videos(youtube_url);
 CREATE TABLE IF NOT EXISTS sync_log (
   id SERIAL PRIMARY KEY,
   sync_type VARCHAR(50) NOT NULL, -- 'calendar', 'photos', 'videos'
-  status VARCHAR(50) NOT NULL, -- 'success', 'error'
+  status VARCHAR(50) NOT NULL, -- 'success', 'removals_held', 'error'
   message TEXT,
   synced_at TIMESTAMP DEFAULT NOW(),
   triggered_by VARCHAR(20) -- 'webhook', 'cron', 'manual' (NULL for rows logged before this column existed)

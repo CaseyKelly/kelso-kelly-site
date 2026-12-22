@@ -259,7 +259,7 @@ import { localHelper } from './helpers';
      INSERT INTO table (id, data) VALUES (${id}, ${data})
      ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data
      WHERE table.data IS DISTINCT FROM EXCLUDED.data
-     RETURNING *, (xmax = 0) AS inserted
+     RETURNING (xmax = 0) AS inserted
    `;
    ```
 

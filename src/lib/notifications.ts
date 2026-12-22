@@ -8,13 +8,13 @@ if (process.env.NODE_ENV === 'production' && !process.env.ALERT_EMAIL) {
 }
 
 export interface WebhookAlert {
-  type: 'renewal_failed' | 'duplicate_detected' | 'expired_found' | 'renewal_success';
+  type: 'renewal_failed' | 'duplicate_detected' | 'expired_found' | 'renewal_success' | 'removals_held';
   message: string;
   details?: unknown;
 }
 
 /**
- * Send email alert about webhook issues
+ * Send email alert about webhook issues or held removals
  * Only sends in production to avoid spam during development
  * Requires ALERT_EMAIL environment variable to be configured
  */
@@ -33,10 +33,11 @@ export async function sendWebhookAlert(alert: WebhookAlert): Promise<void> {
   }
 
   try {
-    const subject = `🔔 Webhook Alert: ${alert.type.replace(/_/g, ' ').toUpperCase()}`;
+    const label = alert.type === 'removals_held' ? 'Content Sync Alert' : 'Webhook Alert';
+    const subject = `🔔 ${label}: ${alert.type.replace(/_/g, ' ').toUpperCase()}`;
 
     const emailContent = `
-Webhook Alert: ${alert.message}
+${label}: ${alert.message}
 
 Type: ${alert.type}
 Timestamp: ${new Date().toISOString()}

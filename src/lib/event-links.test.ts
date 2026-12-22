@@ -6,6 +6,7 @@ import {
   googleCalendarUrl,
   icsFilename,
   icsUrl,
+  mountainDateKey,
   mountainTimeToUtc,
   parseShowTime,
   toDateKey,
@@ -64,6 +65,19 @@ describe('mountainTimeToUtc', () => {
   it('handles the day DST starts', () => {
     // 2026-03-08: clocks jump from 2:00 to 3:00 MST->MDT, so 8 PM is MDT.
     expect(mountainTimeToUtc('2026-03-08', 20, 0).toISOString()).toBe('2026-03-09T02:00:00.000Z');
+  });
+});
+
+describe('mountainDateKey', () => {
+  it('stays on the show day through the evening, after the UTC date has rolled over', () => {
+    // 5:30 PM MST on Jan 28 is already Jan 29 in UTC.
+    expect(mountainDateKey(new Date('2027-01-29T00:30:00Z'))).toBe('2027-01-28');
+    // 11:59 PM MDT on Jul 1.
+    expect(mountainDateKey(new Date('2027-07-02T05:59:00Z'))).toBe('2027-07-01');
+  });
+
+  it('moves to the next day at midnight Mountain Time', () => {
+    expect(mountainDateKey(new Date('2027-01-29T07:00:00Z'))).toBe('2027-01-29');
   });
 });
 

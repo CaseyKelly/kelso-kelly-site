@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   sql,
   getUpcomingEvents,
@@ -41,6 +41,22 @@ describe('date-boundary event queries', () => {
     await upsertShow({ key: 'past-2', title: 'Older Show', date: '2019-01-01', time: '7:00 PM' });
     const past = await getPastEvents(1);
     expect(past.map((e) => e.google_event_id)).toEqual(['past-1']);
+  });
+
+  it('keeps a show upcoming until midnight Mountain Time, after the UTC date has rolled over', async () => {
+    // 7 PM MDT on June 1 is already June 2 in UTC.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2020-06-02T01:00:00Z') });
+    try {
+      await upsertEvent({ google_event_id: 'tonight', title: 'Tonight', date: '2020-06-01', time: '8:00 PM' });
+
+      const upcoming = await getUpcomingEvents();
+      expect(upcoming.map((e) => e.google_event_id)).toEqual(['tonight', 'future-1']);
+
+      const past = await getPastEvents();
+      expect(past.map((e) => e.google_event_id)).toEqual(['past-1']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -1,4 +1,5 @@
 import { neon, neonConfig } from '@neondatabase/serverless';
+import { mountainDateKey } from './event-links';
 
 // Test-only: redirect neon()'s HTTP driver at a local bridge in front of a
 // real Postgres instance (see scripts/neon-http-bridge.js). Never set outside
@@ -96,19 +97,23 @@ export async function getEvents() {
   return result as DbEvent[];
 }
 
-export async function getUpcomingEvents() {
+// getUpcomingEvents and getPastEvents split on the Mountain Time date, not the
+// database's CURRENT_DATE. The database clock is on UTC, where the date rolls
+// over at 5 PM MST / 6 PM MDT, before an evening show has started.
+
+export async function getUpcomingEvents(): Promise<DbEvent[]> {
   const result = await sql`
     SELECT * FROM events 
-    WHERE date >= CURRENT_DATE 
+    WHERE date >= ${mountainDateKey()}::date
     ORDER BY date ASC
   `;
   return result as DbEvent[];
 }
 
-export async function getPastEvents(limit = 5) {
+export async function getPastEvents(limit = 5): Promise<DbEvent[]> {
   const result = await sql`
     SELECT * FROM events 
-    WHERE date < CURRENT_DATE 
+    WHERE date < ${mountainDateKey()}::date
     ORDER BY date DESC
     LIMIT ${limit}
   `;

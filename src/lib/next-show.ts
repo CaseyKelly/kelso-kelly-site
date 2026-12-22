@@ -1,4 +1,4 @@
-import { getShowTiming, SHOW_TIME_ZONE, toDateKey, type ShowLike } from './event-links';
+import { getShowTiming, mountainDateKey, toDateKey, type ShowLike } from './event-links';
 
 /** A show reduced to plain, serializable data for the client-side countdown. */
 export interface CountdownShow {
@@ -22,11 +22,6 @@ export interface CountdownState {
   hours: number;
   minutes: number;
   seconds: number;
-}
-
-function denverDateKey(ms: number): string {
-  // en-CA formats as YYYY-MM-DD
-  return new Intl.DateTimeFormat('en-CA', { timeZone: SHOW_TIME_ZONE }).format(new Date(ms));
 }
 
 export function toCountdownShow(show: ShowLike): CountdownShow {
@@ -67,7 +62,7 @@ export function countdownState(show: CountdownShow, nowMs: number): CountdownSta
   let phase: CountdownPhase = 'upcoming';
   if (nowMs >= show.startMs) {
     phase = show.allDay ? 'today' : 'live';
-  } else if (denverDateKey(nowMs) === denverDateKey(show.startMs)) {
+  } else if (mountainDateKey(new Date(nowMs)) === mountainDateKey(new Date(show.startMs))) {
     phase = 'today';
   }
   return { phase, ...parts };

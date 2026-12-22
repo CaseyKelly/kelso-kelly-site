@@ -46,6 +46,12 @@ export function toDateKey(date: string | Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** The Mountain Time calendar date of an instant (default: now) as YYYY-MM-DD. */
+export function mountainDateKey(at: Date = new Date()): string {
+  // en-CA formats as YYYY-MM-DD
+  return new Intl.DateTimeFormat('en-CA', { timeZone: SHOW_TIME_ZONE }).format(at);
+}
+
 /** Parses "7:00 PM", "7 PM" or "7:30pm" into 24-hour clock parts; null for "All Day", "TBD", etc. */
 export function parseShowTime(time: string): { hour: number; minute: number } | null {
   const match = time.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$/i);

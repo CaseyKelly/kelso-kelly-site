@@ -47,7 +47,7 @@ describe('date-boundary event queries', () => {
     // 7 PM MDT on June 1 is already June 2 in UTC.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2020-06-02T01:00:00Z') });
     try {
-      await upsertEvent({ google_event_id: 'tonight', title: 'Tonight', date: '2020-06-01', time: '8:00 PM' });
+      await upsertShow({ key: 'tonight', title: 'Tonight', date: '2020-06-01', time: '8:00 PM' });
 
       const upcoming = await getUpcomingEvents();
       expect(upcoming.map((e) => e.google_event_id)).toEqual(['tonight', 'future-1']);

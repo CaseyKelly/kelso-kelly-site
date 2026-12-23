@@ -9,14 +9,7 @@ if (process.env.NODE_ENV === 'production' && !process.env.ALERT_EMAIL) {
 }
 
 export interface WebhookAlert {
-  type:
-    | 'renewal_failed'
-    | 'duplicate_detected'
-    | 'expired_found'
-    | 'renewal_success'
-    | 'removals_held'
-    | 'sync_failed'
-    | 'push_failed';
+  type: 'renewal_failed' | 'duplicate_detected' | 'removals_held' | 'sync_failed' | 'push_failed';
   message: string;
   details?: unknown;
 }
@@ -77,26 +70,4 @@ https://kelso-kelly-site.vercel.app
     reportError(error, { area: 'alert-email', tags: { alert: alert.type } });
     return false;
   }
-}
-
-/**
- * Send a success summary email after webhook operations
- * Only sends if there were actual changes or failures
- */
-export async function sendWebhookSummary(summary: {
-  renewed: number;
-  failed: number;
-  duplicatesCleaned: number;
-}): Promise<void> {
-  if (summary.renewed === 0 && summary.failed === 0 && summary.duplicatesCleaned === 0) {
-    return; // Don't send email if nothing happened
-  }
-
-  const hasFailures = summary.failed > 0 || summary.duplicatesCleaned > 0;
-
-  await sendWebhookAlert({
-    type: hasFailures ? 'renewal_failed' : 'renewal_success',
-    message: `Webhook renewal completed: ${summary.renewed} renewed, ${summary.failed} failed, ${summary.duplicatesCleaned} duplicates cleaned`,
-    details: summary,
-  });
 }

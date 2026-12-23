@@ -15,7 +15,7 @@ import type {
 } from './types';
 
 export type * from './types';
-export { watchTargets, siteUrl } from './targets';
+export { watchTargets } from './targets';
 
 /**
  * Renew a channel when less than this much of its life is left. The reconcile

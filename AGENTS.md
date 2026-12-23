@@ -101,7 +101,7 @@ import { Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { getPhotos } from '@/lib/db';
 import { cn } from '@/lib/utils';
-import type { Event } from '@/types';
+import type { Song } from '@/types';
 
 // 3. Relative imports (if needed)
 import { localHelper } from './helpers';
@@ -127,13 +127,13 @@ import { localHelper } from './helpers';
 
    ```typescript
    // Preferred
-   export interface Event {
-     id: string;
+   export interface Song {
+     number: number;
      title: string;
    }
 
    // Use type for unions/intersections
-   export type Status = 'upcoming' | 'cancelled' | 'sold-out';
+   export type SongCategory = 'Country' | 'Pop' | 'Rock';
    ```
 
 3. **Avoid `any`, use `unknown` or proper types:**

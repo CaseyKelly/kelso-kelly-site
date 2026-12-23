@@ -243,7 +243,10 @@ export default async function HomePage() {
                         {event.venue && (
                           <div className="flex items-start gap-1.5 text-zinc-400 mb-2">
                             <MapPin className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-amber-500/70" />
-                            <span className="text-sm">{event.venue}</span>
+                            <div className="text-sm">
+                              <span className="font-medium text-zinc-300">{event.venue}</span>
+                              {event.address && <p>{event.address}</p>}
+                            </div>
                           </div>
                         )}
                         {event.time && event.time.toLowerCase() !== 'all day' && (

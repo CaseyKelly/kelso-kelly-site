@@ -22,6 +22,23 @@ describe('googleSources', () => {
     expect(await googleSources.shows.list()).toEqual([{ key: 'evt-1', ...details }]);
   });
 
+  it('locates a show from its title only when the calendar has no location', async () => {
+    const show = { title: 'Konstruct - Duo', date: '2027-01-28', time: '6:30 PM' };
+    vi.mocked(fetchAllCalendarEvents).mockResolvedValue([
+      { id: 'no-location', ...show },
+      { id: 'located', ...show, venue: 'Old Town Square' },
+    ]);
+    expect(await googleSources.shows.list()).toEqual([
+      {
+        key: 'no-location',
+        ...show,
+        venue: 'Konstruct Brewing',
+        address: '3027 E Harmony Rd, Suite 2, Fort Collins, CO 80528',
+      },
+      { key: 'located', ...show, venue: 'Old Town Square' },
+    ]);
+  });
+
   it('keys photos by Drive file ID, titled from the filename and in listing order', async () => {
     vi.stubEnv('GOOGLE_DRIVE_PHOTOS_FOLDER_ID', 'folder-1');
     const file = { mimeType: 'image/jpeg', createdTime: '', modifiedTime: '' };

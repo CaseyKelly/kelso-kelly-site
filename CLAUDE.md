@@ -80,7 +80,7 @@ The site uses a **webhook-based sync architecture** where Google services are th
 
 `src/lib/content-sync/` owns content sync (terms in `CONTEXT.md`). `contentSync.run(type, request)` is the only entry point, with `type` one of:
 
-- **`'shows'`**: Google Calendar → `events` table (logged to `sync_log` as `calendar`)
+- **`'shows'`**: Google Calendar → `events` table (logged to `sync_log` as `calendar`). An event with no location gets one from `src/data/known-venues.ts` if its title names a Known venue
 - **`'photos'`**: Google Drive folder → optimized image in Vercel Blob → `photos` table
 - **`'videos'`**: Google Sheet → `videos` table
 
@@ -306,6 +306,8 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 - `src/lib/db.ts` - Database connection, types, page queries, and rate-limit queries
 - `src/lib/content-sync/` - Content sync for shows, photos and videos: run rules, sync SQL, Google adapters
 - `src/lib/google-calendar.ts` - Google Calendar API integration
+- `src/data/known-venues.ts` - Known venues and how show titles name them; add new regular venues here
+- `src/lib/known-venues.ts` - `findKnownVenue()`: finds the Known venue in a show title
 - `src/lib/google-drive.ts` - Google Drive API integration
 - `src/lib/google-sheets.ts` - Google Sheets API integration
 - `src/lib/image-optimizer.ts` - Sharp-based image optimization

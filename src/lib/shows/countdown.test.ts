@@ -14,12 +14,17 @@ describe('toCountdownShow', () => {
       endMs: ms('2026-12-06T05:00:00Z'),
       allDay: false,
       dateLabel: 'Sat, Dec 5',
-      timeLabel: '7:00 PM',
+      startLabel: '7:00 PM',
     });
   });
 
-  it('has no time label for an all-day show', () => {
-    expect(toCountdownShow(testShow({ time: 'All Day' })).timeLabel).toBeNull();
+  it('ends when the show really does, and still gives only the start time', () => {
+    const show = toCountdownShow(testShow({ ends_at: new Date('2026-12-06T03:30:00Z') }));
+    expect(show).toMatchObject({ endMs: ms('2026-12-06T03:30:00Z'), startLabel: '7:00 PM' });
+  });
+
+  it('has no start label for an all-day show', () => {
+    expect(toCountdownShow(testShow({ time: 'All Day' })).startLabel).toBeNull();
   });
 });
 

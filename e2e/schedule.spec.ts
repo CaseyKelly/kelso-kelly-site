@@ -27,19 +27,28 @@ test.describe('Schedule page', () => {
     await expect(showMore).toHaveCount(0);
   });
 
+  test('shows when a show ends, or only its start if the end is unknown', async ({ page }) => {
+    await page.goto('/schedule');
+    await expect(page.getByText('7:00 PM – 9:00 PM', { exact: true })).toBeVisible();
+    await expect(page.getByText('6:30 PM', { exact: true })).toBeVisible();
+  });
+
   test('shows a ticket link for an upcoming event that has one', async ({ page }) => {
     await page.goto('/schedule');
     await expect(page.getByRole('link', { name: /Get Tickets/i }).first()).toBeVisible();
   });
 
-  test('tells search engines when each upcoming show starts in Mountain Time', async ({ page }) => {
+  test('tells search engines when an upcoming show starts and ends in Mountain Time', async ({ page }) => {
     await page.goto('/schedule');
     const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
     const list = blocks.map((block) => JSON.parse(block)).find((data) => data['@type'] === 'ItemList');
     expect(list.itemListElement[0].item).toMatchObject({
       name: 'Live at The Whiskey Barrel',
       startDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T19:00:00-0[67]:00$/),
+      endDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T21:00:00-0[67]:00$/),
     });
+    // No real end time, so no guess
+    expect(list.itemListElement[1].item).not.toHaveProperty('endDate');
   });
 
   test('serves an upcoming show as a downloadable .ics file', async ({ page }) => {

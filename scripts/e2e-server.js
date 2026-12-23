@@ -9,15 +9,15 @@
  * something globalSetup hasn't been given a chance to create yet.
  *
  * Steps: seed the test Postgres -> start the local neon-http-bridge in this
- * same process -> spawn `next build` then `next start`, both with
- * NEON_HTTP_BRIDGE_URL set so src/lib/db.ts points neonConfig.fetchEndpoint
+ * same process -> clear Next's cached query results -> spawn `next build`
+ * then `next start`, both with NEON_HTTP_BRIDGE_URL set so src/lib/db.ts points neonConfig.fetchEndpoint
  * at the bridge (and therefore the real seeded Postgres) during build-time
  * prerendering and at runtime. A plain env var is used instead of a
  * NODE_OPTIONS=--require hook because Next 16's Turbopack build spawns
  * internal worker processes for static generation that don't reliably
  * inherit NODE_OPTIONS - env vars propagate to every child/worker regardless.
  */
-const { readFileSync } = require('fs');
+const { readFileSync, rmSync } = require('fs');
 const { resolve } = require('path');
 const { spawn } = require('child_process');
 const { Pool } = require('pg');
@@ -90,6 +90,8 @@ async function main() {
     bridge.listen(NEON_BRIDGE_PORT, '127.0.0.1', () => res());
   });
 
+  // Next reuses query results from earlier builds, which can predate the seed
+  rmSync(resolve(__dirname, '../.next/cache/fetch-cache'), { recursive: true, force: true });
   await run('npx', ['next', 'build']);
   await run('npx', ['next', 'start']);
 }

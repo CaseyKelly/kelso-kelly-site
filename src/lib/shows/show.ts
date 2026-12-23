@@ -23,8 +23,6 @@ export interface Show extends ShowTimes {
     /** "Saturday, December 5, 2026" */
     long: string;
   };
-  /** "7:00 PM", or null for an all-day show */
-  timeLabel: string | null;
 }
 
 function dateLabels(date: string): Show['dateLabels'] {
@@ -40,7 +38,6 @@ function dateLabels(date: string): Show['dateLabels'] {
 
 export function toShow(row: DbEvent): Show {
   const date = storedDate(row.date);
-  const times = showTimes({ date, time: row.time });
   return {
     id: row.id,
     googleEventId: row.google_event_id,
@@ -52,7 +49,6 @@ export function toShow(row: DbEvent): Show {
     updatedAt: row.updated_at,
     date,
     dateLabels: dateLabels(date),
-    timeLabel: times.allDay ? null : row.time,
-    ...times,
+    ...showTimes({ date, time: row.time }, row.ends_at),
   };
 }

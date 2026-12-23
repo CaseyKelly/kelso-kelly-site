@@ -1,5 +1,5 @@
 import { google, type calendar_v3 } from 'googleapis';
-import { toStoredStart, type StoredStart } from './shows/mountain-time';
+import { googleInstant, toStoredStart, type StoredStart } from './shows/mountain-time';
 import { channelToken } from './webhook-token';
 
 // Initialize Google Calendar API with service account
@@ -24,6 +24,8 @@ export interface CalendarEvent {
   title: string;
   /** Null if Google gives no usable start */
   start: StoredStart | null;
+  /** Null for an all-day event, or if the calendar gives no end time */
+  endsAt: Date | null;
   venue?: string;
   address?: string;
   description?: string;
@@ -82,6 +84,8 @@ function toCalendarEvent(event: calendar_v3.Schema$Event): CalendarEvent {
     id: event.id!,
     title: event.summary || 'Untitled Event',
     start: toStoredStart(event.start),
+    // Google makes up an end for events that don't have one
+    endsAt: event.endTimeUnspecified ? null : googleInstant(event.end),
     venue,
     address,
     description,

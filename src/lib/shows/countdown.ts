@@ -12,7 +12,7 @@ export interface CountdownShow {
   /** e.g. "Sat, Dec 7" */
   dateLabel: string;
   /** e.g. "7:00 PM", or null for all-day shows */
-  timeLabel: string | null;
+  startLabel: string | null;
 }
 
 export type CountdownPhase = 'upcoming' | 'today' | 'live';
@@ -34,7 +34,7 @@ export function toCountdownShow(show: Show): CountdownShow {
     endMs: show.end.getTime(),
     allDay: show.allDay,
     dateLabel: show.dateLabels.short,
-    timeLabel: show.timeLabel,
+    startLabel: show.startLabel,
   };
 }
 

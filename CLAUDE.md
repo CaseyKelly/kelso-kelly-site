@@ -123,7 +123,7 @@ This pattern:
 - **No `BEGIN`, `COMMIT` or `CREATE INDEX CONCURRENTLY`.** All pending files run in one transaction.
 - **Previews don't migrate**, because they use the live database. Neither does an unmerged branch promoted to production. Code in a PR has to cope with its migration not being there yet, or its preview will show errors.
 
-**Shows**: `src/lib/shows/` reads the `events` table for the pages, not `db.ts`. Its `Show` has every date and time already worked out in Mountain Time, so pages never parse `date` or `time` themselves. `getUpcomingShows()` and `getPastShows()` split on the Mountain Time date and sort by start time. Client code imports `@/lib/shows/countdown`, because the index loads the database driver.
+**Shows**: `src/lib/shows/` reads the `events` table for the pages, not `db.ts`. Its `Show` has every date and time already worked out in Mountain Time, so pages never parse `date` or `time` themselves. A timed show with no usable end time (`events.ends_at`) shows only its start, and the countdown and calendar links assume it lasts three hours. `getUpcomingShows()` and `getPastShows()` split on the Mountain Time date and sort by start time. Client code imports `@/lib/shows/countdown`, because the index loads the database driver.
 
 **Type safety**: Database results are typed using interfaces like `DbEvent`, `DbPhoto`, `DbVideo` defined in `src/lib/db.ts`.
 
@@ -325,7 +325,7 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 - `src/lib/image-optimizer.ts` - Sharp-based image optimization
 - `src/lib/webhook-channels/` - Google webhook channel lifecycle: reconcile, verify, status
 - `src/lib/push-receiver/` - Handles Google's push notifications: check, record, start the work, answer
-- `src/lib/shows/` - Shows for the pages: queries, Mountain Time dates and start times, calendar and directions links, countdown
+- `src/lib/shows/` - Shows for the pages: queries, Mountain Time dates, start times and end times, calendar and directions links, countdown
 - `src/components/ui/Reveal.tsx` - Scroll-in reveal; only hides content that starts below the fold, after hydration, and skips reduced motion
 - `src/lib/route-access.ts` - `denyUnlessAuthorized()`: the bearer-secret check for the sync, cron, webhook admin and revalidate routes
 - `src/lib/report-error.ts` - `reportError()`: sends a caught error to Sentry with an `area` tag

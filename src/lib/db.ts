@@ -39,6 +39,7 @@ export interface DbEvent {
   /** Read through src/lib/shows, which knows the time zone */
   date: string | Date;
   time: string;
+  ends_at: Date | null;
   venue: string | null;
   address: string | null;
   description: string | null;

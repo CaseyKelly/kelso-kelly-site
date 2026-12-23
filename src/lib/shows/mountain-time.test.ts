@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mountainDate, showTimes, storedDate, toStoredStart } from './mountain-time';
+import { googleInstant, mountainDate, showTimes, storedDate, toStoredStart } from './mountain-time';
 
 describe('mountainDate', () => {
   it('stays on the show day through the evening, after the UTC date has rolled over', () => {
@@ -33,6 +33,16 @@ describe('toStoredStart', () => {
   });
 });
 
+describe('googleInstant', () => {
+  it('reads a timed start or end', () => {
+    expect(googleInstant({ dateTime: '2026-08-14T22:00:00-06:00' })).toEqual(new Date('2026-08-15T04:00:00Z'));
+  });
+
+  it.each([undefined, {}, { date: '2026-08-15' }, { dateTime: 'soon' }])('is null for %j', (time) => {
+    expect(googleInstant(time)).toBeNull();
+  });
+});
+
 describe('storedDate', () => {
   it('reads a string, or a Date the driver parsed as local midnight', () => {
     expect(storedDate('2026-12-05')).toBe('2026-12-05');
@@ -62,6 +72,41 @@ describe('showTimes', () => {
       end: new Date('2027-01-01T07:00:00Z'),
       allDay: true,
       isoStart: '2026-12-31',
+      isoEnd: null,
+      startLabel: null,
+      timeLabel: null,
+    });
+  });
+
+  it.each([
+    { name: 'the same evening', endsAt: '2026-12-05T21:00:00-07:00', label: '7:00 PM – 9:00 PM' },
+    { name: 'after midnight', endsAt: '2026-12-06T01:15:00-07:00', label: '7:00 PM – 1:15 AM' },
+  ])('uses a real end $name', ({ endsAt, label }) => {
+    expect(showTimes({ date: '2026-12-05', time: '7:00 PM' }, new Date(endsAt))).toMatchObject({
+      end: new Date(endsAt),
+      isoEnd: endsAt,
+      startLabel: '7:00 PM',
+      timeLabel: label,
+    });
+  });
+
+  it('gives a show that runs through a DST change the right offset at each end', () => {
+    const endsAt = new Date('2026-11-01T01:30:00-07:00');
+    expect(showTimes({ date: '2026-10-31', time: '10:00 PM' }, endsAt)).toMatchObject({
+      isoStart: '2026-10-31T22:00:00-06:00',
+      isoEnd: '2026-11-01T01:30:00-07:00',
+    });
+  });
+
+  it.each([
+    ['missing', null],
+    ['the same as the start', new Date('2026-12-05T19:00:00-07:00')],
+    ['before the start', new Date('2026-12-05T18:00:00-07:00')],
+  ])('assumes three hours and shows only the start when the end is %s', (_, endsAt) => {
+    expect(showTimes({ date: '2026-12-05', time: '7:00 PM' }, endsAt)).toMatchObject({
+      end: new Date('2026-12-05T22:00:00-07:00'),
+      isoEnd: null,
+      timeLabel: '7:00 PM',
     });
   });
 

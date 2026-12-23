@@ -66,9 +66,7 @@ export interface DbVideo {
   id: number;
   title: string;
   youtube_url: string;
-  thumbnail_url: string | null;
   description: string | null;
-  category: 'live' | 'music-video' | 'interview' | null;
   order_index: number;
   created_at: Date;
   updated_at: Date;
@@ -104,14 +102,6 @@ export async function getPhotos(category?: DbPhoto['category']) {
     ORDER BY order_index ASC, created_at DESC
   `;
   return result as DbPhoto[];
-}
-
-export async function getVideos() {
-  const result = await sql`
-    SELECT * FROM videos
-    ORDER BY order_index ASC, created_at DESC
-  `;
-  return result as DbVideo[];
 }
 
 /**

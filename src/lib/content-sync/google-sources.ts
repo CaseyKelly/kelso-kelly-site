@@ -1,7 +1,8 @@
 import { fetchAllCalendarEvents } from '@/lib/google-calendar';
 import { cleanFilenameForTitle, listImageFilesInFolder } from '@/lib/google-drive';
-import { fetchVideosFromSheetWithThumbnails } from '@/lib/google-sheets';
+import { fetchVideoRows } from '@/lib/google-sheets';
 import { findKnownVenue } from '@/lib/known-venues';
+import { videosFromRows } from '@/lib/videos/sheet';
 import type { ShowItem, Sources } from './types';
 
 function requireEnv(name: string): string {
@@ -39,8 +40,8 @@ export const googleSources: Sources = {
   },
   videos: {
     async list() {
-      const videos = await fetchVideosFromSheetWithThumbnails(requireEnv('GOOGLE_VIDEOS_SHEET_ID'));
-      return videos.map(({ youtubeUrl, ...video }) => ({ key: youtubeUrl, ...video }));
+      const rows = await fetchVideoRows(requireEnv('GOOGLE_VIDEOS_SHEET_ID'));
+      return videosFromRows(rows).map(({ link, row, ...video }) => ({ key: link, orderIndex: row, ...video }));
     },
   },
 };

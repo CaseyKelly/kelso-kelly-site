@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
-import { getPhotos, getVideos, DbPhoto, DbVideo } from '@/lib/db';
+import { getPhotos, type DbPhoto } from '@/lib/db';
+import { getVideos, type Video } from '@/lib/videos';
 import MediaClient from './MediaClient';
 
 export const revalidate = 3600; // 1 hour
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 
 export default async function MediaPage() {
   let photos: DbPhoto[] = [];
-  let videos: DbVideo[] = [];
+  let videos: Video[] = [];
 
   try {
     const [photosData, videosData] = await Promise.all([getPhotos(), getVideos()]);

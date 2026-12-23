@@ -110,7 +110,12 @@ export async function runContentSync<Item extends SourceItem>(
    * failures already did. Then log it, noting whether that email has gone out.
    * If it hasn't, the next failed run tries again.
    */
-  async function emailAndLogFailure(problem: string, logMessage: string, alreadyEmailed: boolean): Promise<void> {
+  async function emailAndLogFailure(
+    problem: string,
+    logMessage: string,
+    alreadyEmailed: boolean,
+    emailedLabel: string
+  ): Promise<void> {
     const unlisted = failures.length - MAX_EMAILED_FAILURES;
     const emailed =
       alreadyEmailed ||
@@ -122,7 +127,7 @@ export async function runContentSync<Item extends SourceItem>(
           counts,
         },
       }));
-    await log('error', emailed ? `${logMessage}${store.FAILURE_EMAILED}` : logMessage);
+    await log('error', emailed ? `${logMessage}${emailedLabel}` : logMessage);
   }
 
   async function log(status: DbSyncLog['status'], message: string): Promise<void> {
@@ -215,9 +220,10 @@ export async function runContentSync<Item extends SourceItem>(
     const outcome = finalOutcome(counts);
     if (outcome === 'failed') {
       await emailAndLogFailure(
-        `Not all ${name} could be synced. The site keeps what it already had for the ones that failed.`,
+        `Not all ${name} could be synced. The sync went ahead with the rest.`,
         summary,
-        lastRun.failureEmailed
+        lastRun.failureEmailed,
+        store.FAILURE_EMAILED
       );
     } else {
       await log(LOG_STATUS[outcome], summary);
@@ -242,12 +248,18 @@ export async function runContentSync<Item extends SourceItem>(
   } catch (error) {
     report(error, 'run');
     failures.unshift(`${error}`);
-    // If the database is down we can't tell whether we've emailed, so email anyway
+    // An earlier email about failed items doesn't cover this, because now nothing syncs.
+    // If the database is down we can't tell whether we've emailed, so email anyway.
     const alreadyEmailed = await store.lastRun(logType).then(
-      (lastRun) => lastRun.failureEmailed,
+      (lastRun) => lastRun.runFailureEmailed,
       () => false
     );
-    await emailAndLogFailure(`The sync of ${name} failed, so the site may be out of date.`, `${error}`, alreadyEmailed);
+    await emailAndLogFailure(
+      `The sync of ${name} failed, so the site may be out of date.`,
+      `${error}`,
+      alreadyEmailed,
+      store.RUN_FAILURE_EMAILED
+    );
     return { success: false, outcome: 'failed', message: `Failed to sync ${name}: ${error}`, details: counts };
   }
 }

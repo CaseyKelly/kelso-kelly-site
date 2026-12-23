@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchAllCalendarEvents } from '@/lib/google-calendar';
 import { listImageFilesInFolder } from '@/lib/google-drive';
-import { fetchVideosFromSheetWithThumbnails } from '@/lib/google-sheets';
+import { fetchVideoRows } from '@/lib/google-sheets';
 import { googleSources } from './google-sources';
 
 vi.mock('@/lib/google-calendar', () => ({ fetchAllCalendarEvents: vi.fn() }));
@@ -9,7 +9,7 @@ vi.mock('@/lib/google-drive', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/google-drive')>()),
   listImageFilesInFolder: vi.fn(),
 }));
-vi.mock('@/lib/google-sheets', () => ({ fetchVideosFromSheetWithThumbnails: vi.fn() }));
+vi.mock('@/lib/google-sheets', () => ({ fetchVideoRows: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -58,17 +58,16 @@ describe('googleSources', () => {
     expect(listImageFilesInFolder).toHaveBeenCalledWith('folder-1');
   });
 
-  it('keys videos by YouTube URL', async () => {
+  it('keys videos by YouTube link and orders them by row', async () => {
     vi.stubEnv('GOOGLE_VIDEOS_SHEET_ID', 'sheet-1');
-    const details = {
-      title: 'Video',
-      category: 'live' as const,
-      orderIndex: 3,
-      thumbnailUrl: 'https://img.test/1.jpg',
-    };
-    vi.mocked(fetchVideosFromSheetWithThumbnails).mockResolvedValue([{ youtubeUrl: 'https://youtu.be/1', ...details }]);
-    expect(await googleSources.videos.list()).toEqual([{ key: 'https://youtu.be/1', ...details }]);
-    expect(fetchVideosFromSheetWithThumbnails).toHaveBeenCalledWith('sheet-1');
+    vi.mocked(fetchVideoRows).mockResolvedValue([
+      ['Title', 'YouTube URL', 'Category', 'Description'],
+      ['Rockies', 'https://youtu.be/dQw4w9WgXcQ', '', 'Full set'],
+    ]);
+    expect(await googleSources.videos.list()).toEqual([
+      { key: 'https://youtu.be/dQw4w9WgXcQ', title: 'Rockies', description: 'Full set', orderIndex: 2 },
+    ]);
+    expect(fetchVideoRows).toHaveBeenCalledWith('sheet-1');
   });
 
   it.each([

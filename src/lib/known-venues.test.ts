@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { knownVenues } from '@/data/known-venues';
 import { findKnownVenue } from './known-venues';
 
 describe('findKnownVenue', () => {
@@ -22,6 +23,13 @@ describe('findKnownVenue', () => {
     'finds nothing in "%s"',
     (title) => {
       expect(findKnownVenue(title)).toBeUndefined();
+    }
+  );
+
+  it.each(knownVenues.flatMap(({ name, titleNames }) => titleNames.map((titleName) => [titleName, name])))(
+    'matches "%s" to its own venue, not one listed earlier',
+    (titleName, name) => {
+      expect(findKnownVenue(titleName)?.name).toBe(name);
     }
   );
 

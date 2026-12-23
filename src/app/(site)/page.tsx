@@ -232,7 +232,7 @@ export default async function HomePage() {
               return (
                 <Reveal key={event.id} delay={index * 120}>
                   <Card hover className="h-full">
-                    <CardContent className="p-0 flex overflow-hidden">
+                    <CardContent className="p-0 flex h-full overflow-hidden">
                       <div className="bg-amber-500/10 border-r border-amber-500/15 px-4 py-5 flex flex-col items-center justify-center min-w-[64px] shrink-0">
                         <span className="text-[10px] font-semibold tracking-widest uppercase text-amber-500 mb-1">
                           {month}

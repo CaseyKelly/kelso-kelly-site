@@ -2,6 +2,16 @@
 
 The website for musician Kelso Kelly. Shows, photos and videos are managed in Google Calendar, Drive and Sheets; the site keeps its own copy in sync and listens for Google push notifications so changes appear quickly.
 
+## Shows
+
+**Show**:
+One performance by Kelso, managed as an entry in the show calendar. Its date and start time are always Mountain Time. It is upcoming until midnight Mountain Time on its day, then past.
+_Avoid_: event, gig, concert
+
+**All-day show**:
+A Show the calendar gives a date but no start time.
+_Avoid_: TBD show, untimed show
+
 ## Content sync
 
 **Source**:

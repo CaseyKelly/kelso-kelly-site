@@ -19,8 +19,7 @@ let contentSync: ContentSync;
 const show = (n: number, overrides: Partial<ShowItem> = {}): ShowItem => ({
   key: `show-${n}`,
   title: `Show ${n}`,
-  date: '2026-08-15',
-  time: '7:00 PM',
+  start: { date: '2026-08-15', time: '7:00 PM' },
   ...overrides,
 });
 const photo = (n: number, overrides: Partial<PhotoItem> = {}): PhotoItem => ({
@@ -40,7 +39,7 @@ const video = (n: number, overrides: Partial<VideoItem> = {}): VideoItem => ({
 const many = <T>(count: number, make: (n: number) => T): T[] => Array.from({ length: count }, (_, n) => make(n));
 
 /** A date Postgres rejects, so writing this show fails */
-const badShow = (n: number): ShowItem => show(n, { date: 'not a date' });
+const badShow = (n: number): ShowItem => show(n, { start: { date: 'not a date', time: '7:00 PM' } });
 
 async function count(table: 'events' | 'photos' | 'videos'): Promise<number> {
   const rows = await sql.query(`SELECT COUNT(*)::int AS count FROM ${table}`);
@@ -319,6 +318,27 @@ describe('failure emails', () => {
         type: 'sync_failed',
         message: expect.stringContaining('Not all shows could be synced.'),
         details: { failures: [expect.stringMatching(/^Show 2: .*not a date/)] },
+      },
+    ]);
+  });
+
+  it('skips a show with no start, keeps what the site already had for it, and names it', async () => {
+    shows.items = [show(1)];
+    await contentSync.run('shows', { trigger: 'manual' });
+
+    shows.items = [show(1, { title: 'Renamed', start: null }), show(2, { start: null }), show(3)];
+    await contentSync.run('shows', { trigger: 'webhook' });
+
+    const rows = await sql`SELECT title FROM events ORDER BY title`;
+    expect(rows.map((row) => row.title)).toEqual(['Show 1', 'Show 3']);
+    expect(emails()).toMatchObject([
+      {
+        details: {
+          failures: [
+            'Renamed: Error: Google Calendar gives no usable start date for it',
+            'Show 2: Error: Google Calendar gives no usable start date for it',
+          ],
+        },
       },
     ]);
   });

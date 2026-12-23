@@ -156,6 +156,7 @@ src/
 ├── components/            # Layout + UI primitives
 └── lib/
     ├── content-sync/      # Show, photo, and video sync + change-detecting upserts
+    ├── shows/             # Show queries, Mountain Time dates, calendar links, countdown
     ├── db.ts              # Neon connection, types, and page queries
     ├── webhook-channels/  # Webhook channel renewal, recovery, verification
     ├── push-receiver/     # Checks Google's push notifications and starts the work

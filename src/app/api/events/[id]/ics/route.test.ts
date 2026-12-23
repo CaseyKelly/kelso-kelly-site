@@ -1,27 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
+import { find } from '@/lib/shows/store';
+import { testShowRow } from '@/lib/shows/test-show';
 import { GET } from './route';
-import { getEventById, type DbEvent } from '@/lib/db';
 
-vi.mock('@/lib/db', () => ({
-  getEventById: vi.fn(),
-}));
+vi.mock('@/lib/shows/store', () => ({ find: vi.fn() }));
 
-const mocked = vi.mocked(getEventById);
+const mocked = vi.mocked(find);
 
-const event: DbEvent = {
+const row = testShowRow({
   id: 7,
-  google_event_id: 'gcal-7',
   title: 'Summer Concert Series',
   date: '2026-07-04',
   time: '6:30 PM',
-  venue: 'Old Town Square',
-  address: 'Old Town Square, Fort Collins, CO',
-  description: null,
-  ticket_url: null,
-  created_at: new Date('2026-05-01T00:00:00Z'),
   updated_at: new Date('2026-05-02T00:00:00Z'),
-};
+});
 
 const call = (id: string): Promise<Response> =>
   GET(new NextRequest(`http://localhost/api/events/${id}/ics`), { params: Promise.resolve({ id }) });
@@ -32,7 +25,7 @@ beforeEach(() => {
 
 describe('GET /api/events/:id/ics', () => {
   it('downloads the show as an iCalendar file', async () => {
-    mocked.mockResolvedValue(event);
+    mocked.mockResolvedValue(row);
 
     const response = await call('7');
 

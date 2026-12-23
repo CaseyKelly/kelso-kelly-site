@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Equalizer } from '@/components/ui/Equalizer';
-import { countdownState, pickCurrentShow, type CountdownShow, type CountdownState } from '@/lib/next-show';
+import { countdownState, pickCurrentShow, type CountdownShow, type CountdownState } from '@/lib/shows/countdown';
 
 // One shared one-second clock. The server snapshot is null so the first client
 // render matches the server HTML, and the ticking numbers appear after hydration.

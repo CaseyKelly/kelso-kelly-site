@@ -88,7 +88,7 @@ Every type follows the same rules, in `run.ts`:
 
 1. **Throttle**: a cron run is skipped if a run of that type completed in the last 5 minutes. Push and manual runs always go ahead.
 2. **List** the whole Source. If that fails, nothing is written or removed.
-3. **Write** each item. One that fails is reported and counted, the rest carry on, and the run fails at the end. New photos not started within the time budget (`budgetMs`, 45s by default) are deferred to the next run.
+3. **Write** each item. One that fails is reported and counted, the rest carry on, and the run fails at the end. A show with no start in Google Calendar fails this way, so the site keeps what it already had for it. New photos not started within the time budget (`budgetMs`, 45s by default) are deferred to the next run.
 4. **Remove** what the Source no longer lists, unless the Removal guard holds it: 5 or more items and over 20% of what's stored, or an empty listing. A held removal doesn't fail the run. It is logged as `removals_held`, reported to Sentry on every run, and emailed when the previous run wasn't holding any. To apply it, `POST` to the sync route with `?release-held-removals=true`.
 
 When runs of a type start failing, whether one item failed or the whole run, content sync sends a `sync_failed` alert email that lists what failed and why. It sends one email per spell of failures: `store.lastRun()` checks whether the previous run in `sync_log` failed and was emailed about. A failed run's `sync_log` message ends in `(failure emailed)` once that email has gone out. Without it, the next failed run sends one. If the database is down none of that can be checked, so every failed run sends an email. Every failure also goes to Sentry.
@@ -122,6 +122,8 @@ This pattern:
 - **Never edit or renumber a merged file.** Databases that have already had it won't run it again.
 - **No `BEGIN`, `COMMIT` or `CREATE INDEX CONCURRENTLY`.** All pending files run in one transaction.
 - **Previews don't migrate**, because they use the live database. Neither does an unmerged branch promoted to production. Code in a PR has to cope with its migration not being there yet, or its preview will show errors.
+
+**Shows**: `src/lib/shows/` reads the `events` table for the pages, not `db.ts`. Its `Show` has every date and time already worked out in Mountain Time, so pages never parse `date` or `time` themselves. `getUpcomingShows()` and `getPastShows()` split on the Mountain Time date and sort by start time. Client code imports `@/lib/shows/countdown`, because the index loads the database driver.
 
 **Type safety**: Database results are typed using interfaces like `DbEvent`, `DbPhoto`, `DbVideo` defined in `src/lib/db.ts`.
 
@@ -323,8 +325,7 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 - `src/lib/image-optimizer.ts` - Sharp-based image optimization
 - `src/lib/webhook-channels/` - Google webhook channel lifecycle: reconcile, verify, status
 - `src/lib/push-receiver/` - Handles Google's push notifications: check, record, start the work, answer
-- `src/lib/event-links.ts` - Show start times in America/Denver, Google Calendar / .ics / directions links
-- `src/lib/next-show.ts` - Countdown logic behind the home page's next-show badge (`src/components/NextShowCountdown.tsx`)
+- `src/lib/shows/` - Shows for the pages: queries, Mountain Time dates and start times, calendar and directions links, countdown
 - `src/components/ui/Reveal.tsx` - Scroll-in reveal; only hides content that starts below the fold, after hydration, and skips reduced motion
 - `src/lib/route-access.ts` - `denyUnlessAuthorized()`: the bearer-secret check for the sync, cron, webhook admin and revalidate routes
 - `src/lib/report-error.ts` - `reportError()`: sends a caught error to Sentry with an `area` tag

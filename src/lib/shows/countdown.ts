@@ -1,4 +1,5 @@
-import { getShowTiming, mountainDateKey, toDateKey, type ShowLike } from './event-links';
+import { mountainDate } from './mountain-time';
+import type { Show } from './show';
 
 /** A show reduced to plain, serializable data for the client-side countdown. */
 export interface CountdownShow {
@@ -10,7 +11,7 @@ export interface CountdownShow {
   allDay: boolean;
   /** e.g. "Sat, Dec 7" */
   dateLabel: string;
-  /** e.g. "7:00 PM", or null for all-day / TBD shows */
+  /** e.g. "7:00 PM", or null for all-day shows */
   timeLabel: string | null;
 }
 
@@ -24,23 +25,16 @@ export interface CountdownState {
   seconds: number;
 }
 
-export function toCountdownShow(show: ShowLike): CountdownShow {
-  const timing = getShowTiming(show);
-  const dateLabel = new Date(`${toDateKey(show.date)}T12:00:00Z`).toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
+export function toCountdownShow(show: Show): CountdownShow {
   return {
     id: show.id,
     title: show.title,
     venue: show.venue,
-    startMs: timing.start.getTime(),
-    endMs: timing.end.getTime(),
-    allDay: timing.allDay,
-    dateLabel,
-    timeLabel: timing.allDay ? null : show.time,
+    startMs: show.start.getTime(),
+    endMs: show.end.getTime(),
+    allDay: show.allDay,
+    dateLabel: show.dateLabels.short,
+    timeLabel: show.timeLabel,
   };
 }
 
@@ -62,7 +56,7 @@ export function countdownState(show: CountdownShow, nowMs: number): CountdownSta
   let phase: CountdownPhase = 'upcoming';
   if (nowMs >= show.startMs) {
     phase = show.allDay ? 'today' : 'live';
-  } else if (mountainDateKey(new Date(nowMs)) === mountainDateKey(new Date(show.startMs))) {
+  } else if (mountainDate(new Date(nowMs)) === mountainDate(new Date(show.startMs))) {
     phase = 'today';
   }
   return { phase, ...parts };

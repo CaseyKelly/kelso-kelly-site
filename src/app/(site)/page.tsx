@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Mail, MapPin, ArrowRight } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/Card';
 import { ParallaxHeroImage } from '@/components/ui/ParallaxHeroImage';
@@ -77,7 +77,6 @@ export default async function HomePage() {
     url: 'https://www.kelsokellymusic.com',
     description: siteConfig.description,
     genre: siteConfig.genres,
-    email: siteConfig.email,
     image: 'https://www.kelsokellymusic.com/images/kelso-performing-in-trees-optimized.webp',
     sameAs: [siteConfig.socialLinks.facebook],
     location: {
@@ -115,9 +114,9 @@ export default async function HomePage() {
           KK
         </div>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 w-full">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-20 w-full">
           <div className="animate-fade-in max-w-2xl">
-            <p className="text-amber-400 text-xs sm:text-sm font-medium tracking-[0.2em] uppercase mb-4 max-w-48 sm:max-w-none">
+            <p className="hero-text text-amber-300 text-xs sm:text-sm font-semibold tracking-[0.2em] uppercase mb-4 max-w-48 sm:max-w-none">
               Northern Colorado Musician
             </p>
 
@@ -132,29 +131,31 @@ export default async function HomePage() {
               </em>
             </h1>
 
-            <p className="animate-fade-in animation-delay-200 text-lg md:text-xl text-zinc-300 max-w-xl mb-6 drop-shadow-lg leading-relaxed">
+            <p className="animate-fade-in animation-delay-200 hero-text text-lg md:text-xl md:font-medium text-white max-w-xl mb-6 leading-relaxed">
               {siteConfig.description}
             </p>
 
             <div className="animate-fade-in animation-delay-200 flex flex-wrap gap-2 mb-10">
               {siteConfig.genres.map((genre: string) => (
-                <Badge key={genre} variant="amber" className="backdrop-blur-sm">
+                <Badge
+                  key={genre}
+                  variant="amber"
+                  className="border-amber-400/50 bg-black/60 text-amber-300 backdrop-blur-md"
+                >
                   {genre}
                 </Badge>
               ))}
             </div>
 
             <div className="animate-fade-in animation-delay-300 flex flex-wrap items-center gap-4">
-              <Link href="/contact">
-                <Button size="lg" className="gap-2">
-                  <Mail className="h-5 w-5" />
-                  Book a Show
-                </Button>
+              <Link href="/contact" className={buttonClasses({ size: 'lg', className: 'gap-2' })}>
+                <Mail className="h-5 w-5" />
+                Book a Show
               </Link>
               <div className="w-px h-6 bg-white/20" />
               <Link
                 href="/schedule"
-                className="text-zinc-300 hover:text-white transition-colors text-sm font-medium tracking-wide flex items-center gap-1"
+                className="hero-text text-white hover:text-amber-300 transition-colors text-sm font-semibold tracking-wide flex items-center gap-1"
               >
                 See Schedule <ArrowRight className="h-4 w-4" />
               </Link>
@@ -173,9 +174,9 @@ export default async function HomePage() {
 
       {/* Featured Video Section */}
       {featuredVideo && (
-        <section className="py-24 bg-[#070504]">
+        <section className="py-12 md:py-16 bg-[#070504]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <Reveal className="text-center mb-12">
+            <Reveal className="text-center mb-8">
               <Equalizer className="mb-4 h-5" bars={5} />
               <h2 className="font-display text-3xl md:text-4xl font-bold text-white mb-4">Watch Kelso Perform</h2>
               <p className="text-zinc-400 text-lg">Experience the energy and artistry of a live performance</p>
@@ -204,11 +205,9 @@ export default async function HomePage() {
                 <p className="text-center text-zinc-400 mt-6">{featuredVideo.description}</p>
               )}
               <div className="text-center mt-6">
-                <Link href="/media">
-                  <Button variant="secondary" className="gap-2">
-                    View All Videos &amp; Photos
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
+                <Link href="/media" className={buttonClasses({ variant: 'secondary', className: 'gap-2' })}>
+                  View All Videos &amp; Photos
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             </Reveal>
@@ -219,9 +218,9 @@ export default async function HomePage() {
       <SoundwaveDivider className="bg-[#070504] pb-2" />
 
       {/* Upcoming Shows */}
-      <section className="py-24 bg-[#0a0704]">
+      <section className="py-12 md:py-16 bg-[#0a0704]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <Reveal className="text-center mb-16">
+          <Reveal className="text-center mb-10">
             <h2 className="font-display text-3xl md:text-4xl font-bold text-white mb-4">Upcoming Shows</h2>
             <p className="text-zinc-400 text-lg">Catch Kelso live at these upcoming performances</p>
           </Reveal>
@@ -261,12 +260,10 @@ export default async function HomePage() {
             })}
           </div>
 
-          <Reveal className="text-center mt-12">
-            <Link href="/schedule">
-              <Button variant="secondary" className="gap-2">
-                View All Shows
-                <ArrowRight className="h-4 w-4" />
-              </Button>
+          <Reveal className="text-center mt-8">
+            <Link href="/schedule" className={buttonClasses({ variant: 'secondary', className: 'gap-2' })}>
+              View All Shows
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </Reveal>
         </div>
@@ -275,29 +272,33 @@ export default async function HomePage() {
       <SoundwaveDivider className="bg-[#0a0704] pb-2" seed={23} />
 
       {/* Bio Teaser */}
-      <section className="py-24 bg-[#100c07]/60 overflow-hidden">
+      <section className="py-12 md:py-16 bg-[#100c07]/60 overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid md:grid-cols-2 gap-12 items-center">
             <Reveal>
               <h2 className="font-display text-3xl md:text-4xl font-bold text-white mb-8">
-                Experience Live Music at Its Best
+                Book Kelso Solo or as a Duo
               </h2>
-              <blockquote className="font-display text-2xl md:text-3xl italic text-zinc-200 leading-relaxed border-l-2 border-amber-500 pl-6 mb-8">
-                &ldquo;40 years of playing music — pop, R&B, country — and a story for every song.&rdquo;
-              </blockquote>
-              <p className="text-zinc-400 text-lg mb-8">
-                Whether it&apos;s a solo acoustic set or performing with the Cattywampus Duo, Kelso tailors every show
-                to create the perfect atmosphere for your event.
+              <p className="text-xl md:text-2xl text-zinc-200 leading-relaxed mb-6">
+                40 years of playing music — pop, R&B, country — and a story for every song.
               </p>
-              <Link href="/bio">
-                <Button variant="outline" className="gap-2">
+              <p className="text-zinc-400 text-lg mb-8">
+                Kelso plays solo acoustic sets, or teams up with longtime friend Pat Dougherty as the Cattywampus Duo.
+                Either way, he builds the setlist around your event.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link href="/bio" className={buttonClasses({ variant: 'outline', className: 'gap-2' })}>
                   Learn More About Kelso
                   <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
+                </Link>
+                <Link href="/songs" className={buttonClasses({ variant: 'secondary', className: 'gap-2' })}>
+                  See the Song List
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
             </Reveal>
 
-            <Reveal className="relative mt-12 md:mt-0" delay={150}>
+            <Reveal className="relative mt-8 md:mt-0" delay={150}>
               {/* Record sliding up out of its sleeve */}
               <div
                 aria-hidden="true"
@@ -319,7 +320,7 @@ export default async function HomePage() {
       </section>
 
       {/* CTA Section */}
-      <section className="py-24 bg-[#0a0704]">
+      <section className="py-12 md:py-16 bg-[#0a0704]">
         <Reveal className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <Equalizer className="mb-6 h-6" bars={6} />
           <h2 className="font-display text-3xl md:text-5xl font-bold italic text-white mb-6">
@@ -329,18 +330,10 @@ export default async function HomePage() {
             Weddings, house concerts, backyard BBQs, corporate events, venue bookings — Kelso tailors every set to the
             moment and the crowd.
           </p>
-          <Link href="/contact">
-            <Button size="lg" className="gap-2">
-              <Mail className="h-5 w-5" />
-              Book a Show
-            </Button>
+          <Link href="/contact" className={buttonClasses({ size: 'lg', className: 'gap-2' })}>
+            <Mail className="h-5 w-5" />
+            Book a Show
           </Link>
-          <p className="mt-4 text-sm text-zinc-600">
-            or email{' '}
-            <a href={`mailto:${siteConfig.email}`} className="text-zinc-500 hover:text-amber-500 transition-colors">
-              {siteConfig.email}
-            </a>
-          </p>
         </Reveal>
       </section>
     </div>

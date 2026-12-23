@@ -39,9 +39,17 @@ test.describe('Home page', () => {
     );
   });
 
-  test('links to the schedule and contact pages', async ({ page }) => {
+  test('links to the schedule, song list and contact pages', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: 'See Schedule' }).click();
     await expect(page).toHaveURL(/\/schedule$/);
+
+    await page.goto('/');
+    await page.getByRole('link', { name: 'See the Song List' }).click();
+    await expect(page).toHaveURL(/\/songs$/);
+
+    await page.goto('/');
+    await page.getByRole('main').getByRole('link', { name: 'Book a Show' }).last().click();
+    await expect(page).toHaveURL(/\/contact$/);
   });
 });

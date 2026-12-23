@@ -44,7 +44,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/contact" className="text-zinc-400 hover:text-amber-500 transition-colors">
-                  Book Kelso
+                  Book a Show
                 </Link>
               </li>
             </ul>
@@ -54,13 +54,13 @@ export function Footer() {
             <h3 className="text-sm font-semibold text-white uppercase tracking-wider">Get in Touch</h3>
             <ul className="mt-4 space-y-2">
               <li>
-                <a
-                  href={`mailto:${siteConfig.email}`}
+                <Link
+                  href="/contact"
                   className="flex items-center gap-2 text-zinc-400 hover:text-amber-500 transition-colors"
                 >
                   <Mail className="h-4 w-4" />
-                  {siteConfig.email}
-                </a>
+                  Send a message
+                </Link>
               </li>
               {siteConfig.socialLinks.facebook && (
                 <li>
@@ -80,7 +80,7 @@ export function Footer() {
         </div>
 
         <div className="mt-12 pt-8 border-t border-[rgba(245,158,11,0.08)]">
-          <p className="text-center text-zinc-500 text-sm">
+          <p className="text-center text-zinc-400 text-sm">
             &copy; {new Date().getFullYear()} {siteConfig.name}. All rights reserved.
           </p>
         </div>

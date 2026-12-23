@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import { Calendar, MapPin, ExternalLink } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { JsonLd } from '@/components/JsonLd';
 import { EventActions } from '@/components/EventActions';
@@ -72,11 +72,14 @@ function EventCard({ event, isPast = false }: { event: DbEvent; isPast?: boolean
 
           {event.ticket_url && !isPast && (
             <div className="mt-3">
-              <a href={event.ticket_url} target="_blank" rel="noopener noreferrer">
-                <Button size="sm" className="gap-2">
-                  Get Tickets
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Button>
+              <a
+                href={event.ticket_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonClasses({ size: 'sm', className: 'gap-2' })}
+              >
+                Get Tickets
+                <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
           )}

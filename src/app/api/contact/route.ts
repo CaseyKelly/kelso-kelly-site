@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { CONTACT_MAX_LENGTHS } from '@/lib/contact-limits';
 import { detectBot } from '@/lib/contact-spam';
 import { checkContactRateLimit, getClientIp } from '@/lib/contact-rate-limit';
 import { reportError } from '@/lib/report-error';
+import { SUSPECTED_SPAM_PREFIX, suspectedSpamReason, withoutLinks } from '@/lib/suspected-spam';
 
 // Validate required environment variables at initialization
 if (!process.env.RESEND_API_KEY) {
@@ -22,15 +24,6 @@ export const maxDuration = 60;
 
 // Email validation regex
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// Maximum accepted length per field (characters)
-const MAX_LENGTHS = {
-  name: 100,
-  email: 254,
-  eventType: 100,
-  date: 50,
-  message: 5000,
-} as const;
 
 const SUCCESS_BODY = { success: true, message: 'Message sent successfully' };
 
@@ -87,12 +80,12 @@ export async function POST(request: NextRequest) {
 
     // Validate field lengths
     const values = { name, email, eventType, date, message };
-    const tooLong = (Object.keys(MAX_LENGTHS) as (keyof typeof MAX_LENGTHS)[]).find(
-      (field) => values[field].length > MAX_LENGTHS[field]
+    const tooLong = (Object.keys(CONTACT_MAX_LENGTHS) as (keyof typeof CONTACT_MAX_LENGTHS)[]).find(
+      (field) => values[field].length > CONTACT_MAX_LENGTHS[field]
     );
     if (tooLong) {
       return NextResponse.json(
-        { success: false, message: `${tooLong} must be at most ${MAX_LENGTHS[tooLong]} characters` },
+        { success: false, message: `${tooLong} must be at most ${CONTACT_MAX_LENGTHS[tooLong]} characters` },
         { status: 400 }
       );
     }
@@ -124,10 +117,12 @@ export async function POST(request: NextRequest) {
     const recipientEmail = process.env.CONTACT_EMAIL!;
     const fromEmail = process.env.RESEND_FROM_EMAIL!;
 
+    const spamReason = suspectedSpamReason({ name, message });
+
     // Format the email content
     const emailContent = `
 New contact form submission from ${sanitizedName}
-
+${spamReason ? `\nSuspected spam: ${spamReason}. Links have been removed.\n` : ''}
 Email: ${trimmedEmail}
 ${sanitizedEventType ? `Event Type: ${sanitizedEventType}` : ''}
 ${sanitizedDate ? `Event Date: ${sanitizedDate}` : ''}
@@ -141,16 +136,21 @@ ${newsletter ? '✓ Opted in to newsletter updates' : ''}
 Submitted from kelso-kelly-music contact form
     `.trim();
 
+    const subject = `New Contact Form: ${sanitizedEventType || 'General Inquiry'} - ${sanitizedName}`;
+
     // Send email using Resend
-    const emailResponse = await resend.emails.send({
+    const { data, error: sendError } = await resend.emails.send({
       from: fromEmail,
       to: recipientEmail,
       replyTo: trimmedEmail, // Allow easy reply to the person who submitted
-      subject: `New Contact Form: ${sanitizedEventType || 'General Inquiry'} - ${sanitizedName}`,
-      text: emailContent,
+      subject: spamReason ? `${SUSPECTED_SPAM_PREFIX} ${withoutLinks(subject)}` : subject,
+      text: spamReason ? withoutLinks(emailContent) : emailContent,
     });
 
-    console.log('Email sent successfully:', emailResponse);
+    // Resend returns API errors instead of throwing. Only the code is safe to log: the message can quote the form.
+    if (sendError) throw new Error(`Resend rejected the contact email: ${sendError.name}`);
+
+    console.log('Email sent successfully:', data?.id);
 
     return NextResponse.json(SUCCESS_BODY, { status: 200 });
   } catch (error) {

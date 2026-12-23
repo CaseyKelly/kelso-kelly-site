@@ -3,7 +3,7 @@ import { directionsUrl, googleCalendarUrl, icsFilename, icsUrl, type ShowLike } 
 import { cn } from '@/lib/utils';
 
 const linkClass =
-  'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-zinc-300 transition-colors hover:bg-amber-500/10 hover:text-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500';
+  'inline-flex items-center pointer-coarse:min-h-11 gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-zinc-300 transition-colors hover:bg-amber-500/10 hover:text-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500';
 
 /** "Add to calendar" and "Directions" links for an upcoming show. */
 export function EventActions({ event, className }: { event: ShowLike; className?: string }): React.JSX.Element {

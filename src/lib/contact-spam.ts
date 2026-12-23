@@ -6,8 +6,8 @@
  *   visually hidden with aria-hidden="true", tabIndex={-1} and
  *   autoComplete="off". Send it as "" for a real submission.
  * - CONTACT_ELAPSED_FIELD: milliseconds between the form rendering and the
- *   submit click, measured on the client (Date.now() at submit minus
- *   Date.now() at mount). Elapsed time rather than a render timestamp, so a
+ *   request, measured on the client (performance.now() when sending minus
+ *   performance.now() at mount). Elapsed time rather than a render timestamp, so a
  *   visitor whose clock is off isn't mistaken for a bot.
  *
  * A request that trips either check gets the normal success response with

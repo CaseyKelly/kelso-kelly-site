@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     'out/**',
     'build/**',
     'next-env.d.ts',
+    // Checkouts of other branches, which Claude Code makes inside the repo
+    '.claude/worktrees/**',
   ]),
   {
     // Plain CommonJS Node scripts (run directly via `node`, not bundled by

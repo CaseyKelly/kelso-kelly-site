@@ -30,31 +30,3 @@ export async function fetchVideoRows(spreadsheetId: string): Promise<string[][]>
     throw new Error(`Failed to fetch videos from sheet: ${error}`);
   }
 }
-
-/**
- * Get the last modified time of a spreadsheet (for caching purposes)
- */
-export async function getSpreadsheetLastModified(spreadsheetId: string): Promise<string | null> {
-  const drive = google.drive({
-    version: 'v3',
-    auth: new google.auth.GoogleAuth({
-      credentials: {
-        client_email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL!,
-        private_key: process.env.GOOGLE_PRIVATE_KEY!.replace(/\\n/g, '\n'),
-      },
-      scopes: ['https://www.googleapis.com/auth/drive.readonly'],
-    }),
-  });
-
-  try {
-    const response = await drive.files.get({
-      fileId: spreadsheetId,
-      fields: 'modifiedTime',
-    });
-
-    return response.data.modifiedTime || null;
-  } catch (error) {
-    console.error('Error getting spreadsheet modified time:', error);
-    return null;
-  }
-}

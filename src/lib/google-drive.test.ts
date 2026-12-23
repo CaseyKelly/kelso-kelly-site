@@ -1,12 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Readable } from 'stream';
 import {
-  getCategoryFromFolderName,
   cleanFilenameForTitle,
   downloadFile,
   listImageFilesInFolder,
-  getFolderMetadata,
-  findFolderByName,
   watchFolder,
   stopWatchingFolder,
 } from './google-drive';
@@ -34,24 +31,6 @@ vi.mock('googleapis', () => ({
     })),
   },
 }));
-
-describe('getCategoryFromFolderName', () => {
-  it('matches known category keywords case-insensitively', () => {
-    expect(getCategoryFromFolderName('Performance Photos')).toBe('performance');
-    expect(getCategoryFromFolderName('BACKSTAGE')).toBe('backstage');
-    expect(getCategoryFromFolderName('press kit')).toBe('press');
-    expect(getCategoryFromFolderName('Promo Shots')).toBe('promo');
-  });
-
-  it('trims whitespace before matching', () => {
-    expect(getCategoryFromFolderName('  performance  ')).toBe('performance');
-  });
-
-  it('returns null when no keyword matches', () => {
-    expect(getCategoryFromFolderName('Miscellaneous')).toBeNull();
-    expect(getCategoryFromFolderName('')).toBeNull();
-  });
-});
 
 describe('cleanFilenameForTitle', () => {
   it('strips the file extension', () => {
@@ -173,46 +152,6 @@ describe('downloadFile (against a mocked googleapis client)', () => {
     stream.emit('error', new Error('network interrupted'));
 
     await expect(promise).rejects.toThrow('network interrupted');
-  });
-});
-
-describe('getFolderMetadata (against a mocked googleapis client)', () => {
-  beforeEach(() => {
-    mockFilesGet.mockReset();
-  });
-
-  it('returns metadata for an actual folder', async () => {
-    mockFilesGet.mockResolvedValue({
-      data: { id: 'folder-1', name: 'Photos', mimeType: 'application/vnd.google-apps.folder' },
-    });
-    const result = await getFolderMetadata('folder-1');
-    expect(result).toMatchObject({ id: 'folder-1', name: 'Photos' });
-  });
-
-  it('rejects when the ID does not point to a folder', async () => {
-    mockFilesGet.mockResolvedValue({ data: { id: 'file-1', name: 'photo.jpg', mimeType: 'image/jpeg' } });
-    await expect(getFolderMetadata('file-1')).rejects.toThrow('not a folder');
-  });
-});
-
-describe('findFolderByName (against a mocked googleapis client)', () => {
-  beforeEach(() => {
-    mockFilesList.mockReset();
-  });
-
-  it('returns the folder ID when found', async () => {
-    mockFilesList.mockResolvedValue({ data: { files: [{ id: 'folder-42', name: 'Performance' }] } });
-    expect(await findFolderByName('parent-1', 'Performance')).toBe('folder-42');
-  });
-
-  it('returns null when no matching folder exists', async () => {
-    mockFilesList.mockResolvedValue({ data: { files: [] } });
-    expect(await findFolderByName('parent-1', 'Nonexistent')).toBeNull();
-  });
-
-  it('returns null (rather than throwing) when the API call fails', async () => {
-    mockFilesList.mockRejectedValue(new Error('boom'));
-    expect(await findFolderByName('parent-1', 'Performance')).toBeNull();
   });
 });
 

@@ -1,35 +1,3 @@
-export interface Event {
-  id: string;
-  title: string;
-  date: string;
-  time: string;
-  venue: string;
-  address?: string;
-  type: 'solo' | 'duo' | 'band';
-  description?: string;
-  ticketUrl?: string;
-  image?: string;
-  status: 'upcoming' | 'cancelled' | 'sold-out';
-}
-
-export interface Photo {
-  id: string;
-  src: string;
-  alt: string;
-  category: 'performance' | 'backstage' | 'press' | 'promo';
-  width: number;
-  height: number;
-}
-
-export interface Video {
-  id: string;
-  title: string;
-  url: string;
-  thumbnail?: string;
-  category: 'live' | 'music-video' | 'interview';
-  description?: string;
-}
-
 export type SongDecade = '1960s' | '1970s' | '1980s' | '1990s' | '2000s' | '2010s' | '2020s' | 'Traditional';
 
 export type SongCategory =

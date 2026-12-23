@@ -43,35 +43,6 @@ export interface DriveFile {
 }
 
 /**
- * List all files in a Google Drive folder
- * @param folderId The Google Drive folder ID
- * @param mimeTypeFilter Optional MIME type filter (e.g., 'image/jpeg')
- */
-export async function listFilesInFolder(folderId: string, mimeTypeFilter?: string): Promise<DriveFile[]> {
-  const drive = getDriveClient();
-
-  try {
-    let query = `'${folderId}' in parents and trashed = false`;
-
-    if (mimeTypeFilter) {
-      query += ` and mimeType contains '${mimeTypeFilter}'`;
-    }
-
-    const response = await drive.files.list({
-      q: query,
-      fields: 'files(id, name, mimeType, createdTime, modifiedTime, size)',
-      orderBy: 'createdTime desc',
-      pageSize: 1000, // Max allowed
-    });
-
-    return (response.data.files || []) as DriveFile[];
-  } catch (error) {
-    console.error('Error listing files from Google Drive:', error);
-    throw new Error(`Failed to list files from folder: ${error}`);
-  }
-}
-
-/**
  * List all image files directly in a folder (not its subfolders), across every page
  */
 export async function listImageFilesInFolder(folderId: string): Promise<DriveFile[]> {
@@ -136,71 +107,6 @@ export async function downloadFile(fileId: string): Promise<Buffer> {
 }
 
 /**
- * Get file metadata from Google Drive
- */
-export async function getFileMetadata(fileId: string): Promise<DriveFile> {
-  const drive = getDriveClient();
-
-  try {
-    const response = await drive.files.get({
-      fileId: fileId,
-      fields: 'id, name, mimeType, createdTime, modifiedTime, size',
-    });
-
-    return response.data as DriveFile;
-  } catch (error) {
-    console.error('Error getting file metadata from Google Drive:', error);
-    throw new Error(`Failed to get file metadata: ${error}`);
-  }
-}
-
-/**
- * Get folder metadata and verify it exists
- */
-export async function getFolderMetadata(folderId: string) {
-  const drive = getDriveClient();
-
-  try {
-    const response = await drive.files.get({
-      fileId: folderId,
-      fields: 'id, name, mimeType',
-    });
-
-    if (response.data.mimeType !== 'application/vnd.google-apps.folder') {
-      throw new Error('Specified ID is not a folder');
-    }
-
-    return response.data;
-  } catch (error) {
-    console.error('Error getting folder metadata:', error);
-    throw new Error(`Failed to get folder metadata: ${error}`);
-  }
-}
-
-/**
- * Find a folder by name within a parent folder
- */
-export async function findFolderByName(parentFolderId: string, folderName: string): Promise<string | null> {
-  const drive = getDriveClient();
-
-  try {
-    const query = `'${parentFolderId}' in parents and name = '${folderName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
-
-    const response = await drive.files.list({
-      q: query,
-      fields: 'files(id, name)',
-      pageSize: 1,
-    });
-
-    const folders = response.data.files || [];
-    return folders.length > 0 ? folders[0].id! : null;
-  } catch (error) {
-    console.error('Error finding folder by name:', error);
-    return null;
-  }
-}
-
-/**
  * Set up a webhook watch for Drive folder changes
  * Google Drive push notifications require a publicly accessible HTTPS endpoint
  */
@@ -260,20 +166,6 @@ export async function stopWatchingFolder(channelId: string, resourceId: string) 
     console.error('Error stopping Drive watch:', error);
     throw new Error(`Failed to stop Drive watch: ${error}`);
   }
-}
-
-/**
- * Helper to parse category from folder name or file path
- */
-export function getCategoryFromFolderName(folderName: string): 'performance' | 'backstage' | 'press' | 'promo' | null {
-  const normalized = folderName.toLowerCase().trim();
-
-  if (normalized.includes('performance')) return 'performance';
-  if (normalized.includes('backstage')) return 'backstage';
-  if (normalized.includes('press')) return 'press';
-  if (normalized.includes('promo')) return 'promo';
-
-  return null;
 }
 
 /**

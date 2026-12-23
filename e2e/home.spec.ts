@@ -13,6 +13,7 @@ test.describe('Home page', () => {
     // Upcoming shows section, seeded events
     await expect(page.getByRole('heading', { name: 'Upcoming Shows' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Live at The Whiskey Barrel' })).toBeVisible();
+    await expect(page.getByText('123 Main St, Fort Collins, CO')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Summer Concert Series' })).toBeVisible();
 
     // Past event should not appear on the home page

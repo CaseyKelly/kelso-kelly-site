@@ -1,7 +1,8 @@
 import { fetchAllCalendarEvents } from '@/lib/google-calendar';
 import { cleanFilenameForTitle, listImageFilesInFolder } from '@/lib/google-drive';
 import { fetchVideosFromSheetWithThumbnails } from '@/lib/google-sheets';
-import type { Sources } from './types';
+import { findKnownVenue } from '@/lib/known-venues';
+import type { ShowItem, Sources } from './types';
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -9,12 +10,19 @@ function requireEnv(name: string): string {
   return value;
 }
 
+/** Fill in a show's location from its title when the calendar event has none */
+function withKnownVenue(show: ShowItem): ShowItem {
+  if (show.venue) return show;
+  const known = findKnownVenue(show.title);
+  return known ? { ...show, venue: known.name, address: known.address } : show;
+}
+
 /** Production adapters: the show calendar, the photos folder and the Videos sheet */
 export const googleSources: Sources = {
   shows: {
     async list() {
       const events = await fetchAllCalendarEvents();
-      return events.map(({ id, ...show }) => ({ key: id, ...show }));
+      return events.map(({ id, ...show }) => withKnownVenue({ key: id, ...show }));
     },
   },
   photos: {

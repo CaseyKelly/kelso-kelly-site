@@ -24,6 +24,10 @@ _Avoid_: deletion threshold, safety check, bulk-delete protection
 Removals a Content sync run found but did not apply because the Removal guard stopped them. They are held again on every run until a person releases them or the items reappear in the Source.
 _Avoid_: skipped deletion, blocked delete, pending delete
 
+**Known venue**:
+A place Kelso regularly plays, recognised by name in a show's title. It supplies the location only when the calendar event has none; a location in the calendar always wins, and private shows are never located this way.
+_Avoid_: venue directory, default location, geocoding
+
 ## Push notifications
 
 **Watch target**:

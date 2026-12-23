@@ -86,7 +86,7 @@ Google Calendar and Drive push change notifications to webhook endpoints the mom
 
 ### 🔁 Belt-and-suspenders delivery
 
-Webhooks handle the fast path and Vercel cron jobs act as a safety net, so a dropped notification never means stale content. Cron runs skip a sync that finished in the last 5 minutes. That check reads `sync_log` in Postgres, so it works across serverless cold starts. If a sync would remove a large share of the site's content at once, it keeps the content and emails an alert, because that usually means Google was read wrongly.
+Webhooks handle the fast path and Vercel cron jobs act as a safety net, so a dropped notification never means stale content. Cron runs skip a sync that finished in the last 5 minutes. That check reads `sync_log` in Postgres, so it works across serverless cold starts. If a sync would remove a large share of the site's content at once, it keeps the content and emails an alert, because that usually means Google was read wrongly. It also emails when a sync starts failing.
 
 ### 🧠 Idempotent upserts that know what changed
 

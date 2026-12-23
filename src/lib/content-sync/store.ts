@@ -5,8 +5,11 @@ export type WriteAction = 'created' | 'updated' | 'unchanged';
 
 const PHOTO_CATEGORY: DbPhoto['category'] = 'performance';
 
-/** How a run's message records held removals; lastRunHeldRemovals looks for it */
+/** How a run's message records held removals; lastRun looks for it */
 export const HELD_LABEL = 'Held: ';
+
+/** Added to a failed run's message once its spell of failures has been emailed about; lastRun looks for it */
+export const FAILURE_EMAILED = ' (failure emailed)';
 
 /**
  * Read the outcome of an upsert that ends in `RETURNING (xmax = 0) AS inserted`.
@@ -208,16 +211,27 @@ export async function completedRunWithin(syncType: DbSyncLog['sync_type'], windo
   return rows.length > 0;
 }
 
+interface LastRun {
+  /** It failed, and an email about that has gone out */
+  failureEmailed: boolean;
+  held: boolean;
+}
+
 /**
- * Whether the latest run held removals. A run that also had a failed item is
- * logged as 'error', so its message is checked too.
+ * What the latest run already told us about. One that held removals and also
+ * had a failed item is logged as 'error', so its message is checked for the hold.
  */
-export async function lastRunHeldRemovals(syncType: DbSyncLog['sync_type']): Promise<boolean> {
-  const rows = await sql`
-    SELECT status = 'removals_held' OR message LIKE ${`%${HELD_LABEL}%`} AS held FROM sync_log
+export async function lastRun(syncType: DbSyncLog['sync_type']): Promise<LastRun> {
+  const rows = (await sql`
+    SELECT status, message FROM sync_log
     WHERE sync_type = ${syncType}
     ORDER BY synced_at DESC, id DESC
     LIMIT 1
-  `;
-  return rows.length > 0 && rows[0].held === true;
+  `) as Pick<DbSyncLog, 'status' | 'message'>[];
+  if (rows.length === 0) return { failureEmailed: false, held: false };
+  const { status, message } = rows[0];
+  return {
+    failureEmailed: status === 'error' && (message?.includes(FAILURE_EMAILED) ?? false),
+    held: status === 'removals_held' || (message?.includes(HELD_LABEL) ?? false),
+  };
 }

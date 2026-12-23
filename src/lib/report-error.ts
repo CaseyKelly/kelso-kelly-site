@@ -13,6 +13,7 @@ export type ReportArea =
   | WebhookEndpoint
   | 'reconcile-webhooks'
   | 'cleanup-sync-logs'
+  | 'alert-email'
   | 'contact';
 
 export interface ReportErrorContext {

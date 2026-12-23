@@ -7,7 +7,7 @@ import { FakePhotoAssets, FakeSource } from './fakes';
 import { createContentSync, type ContentSync, type PhotoItem, type ShowItem, type VideoItem } from './index';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/lib/notifications', () => ({ sendWebhookAlert: vi.fn() }));
+vi.mock('@/lib/notifications', () => ({ sendWebhookAlert: vi.fn(async () => true) }));
 vi.mock('@/lib/report-error', () => ({ reportError: vi.fn() }));
 
 let shows: FakeSource<ShowItem>;
@@ -272,7 +272,7 @@ describe('Removal guard', () => {
     expect(sendWebhookAlert).toHaveBeenCalledTimes(2);
   });
 
-  it('fails a run that has both a failed item and a hold, and still emails only once', async () => {
+  it('fails a run that has both a failed item and a hold, and emails once about each', async () => {
     await syncShows(10, 2);
     vi.clearAllMocks();
     await sql`DELETE FROM sync_log`;
@@ -283,7 +283,128 @@ describe('Removal guard', () => {
 
     expect(result).toMatchObject({ success: false, outcome: 'failed', details: { failed: 1, held: 8 } });
     expect((await logs()).map((l) => l.status)).toEqual(['error', 'error']);
-    expect(sendWebhookAlert).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(sendWebhookAlert).mock.calls.map(([alert]) => alert.type)).toEqual([
+      'sync_failed',
+      'removals_held',
+    ]);
+  });
+});
+
+describe('failure emails', () => {
+  const emails = () => vi.mocked(sendWebhookAlert).mock.calls.map(([alert]) => alert);
+
+  it.each([
+    { type: 'shows', trigger: 'cron' },
+    { type: 'photos', trigger: 'webhook' },
+    { type: 'videos', trigger: 'manual' },
+  ] as const)('emails when a $trigger run of $type fails', async ({ type, trigger }) => {
+    ({ shows, photos, videos })[type].error = new Error('Google is down');
+    await contentSync.run(type, { trigger });
+
+    expect(emails()).toEqual([
+      {
+        type: 'sync_failed',
+        message: expect.stringContaining(`The sync of ${type} failed`),
+        details: { failures: ['Error: Google is down'], counts: expect.any(Object) },
+      },
+    ]);
+  });
+
+  it('names an item that fails and says why', async () => {
+    shows.items = [show(1), badShow(2)];
+    await contentSync.run('shows', { trigger: 'cron' });
+
+    expect(emails()).toMatchObject([
+      {
+        type: 'sync_failed',
+        message: expect.stringContaining('Not all shows could be synced.'),
+        details: { failures: [expect.stringMatching(/^Show 2: .*not a date/)] },
+      },
+    ]);
+  });
+
+  it('names an item it could not remove by its key', async () => {
+    shows.items = [show(1), show(2)];
+    await contentSync.run('shows', { trigger: 'manual' });
+    await sql`CREATE RULE keep_shows AS ON DELETE TO events DO INSTEAD SELECT 1 / 0`;
+    try {
+      shows.items = [show(1)];
+      await contentSync.run('shows', { trigger: 'cron' });
+      await contentSync.run('shows', { trigger: 'webhook' });
+    } finally {
+      await sql`DROP RULE keep_shows ON events`;
+    }
+    expect(emails()).toMatchObject([{ details: { failures: [expect.stringContaining('(show-2)')] } }]);
+  });
+
+  it('tries again on the next failed run when the email does not go out', async () => {
+    vi.mocked(sendWebhookAlert).mockResolvedValueOnce(false);
+    shows.error = new Error('Google is down');
+    await contentSync.run('shows', { trigger: 'cron' });
+    await contentSync.run('shows', { trigger: 'cron' });
+    await contentSync.run('shows', { trigger: 'cron' });
+
+    expect(emails()).toHaveLength(2);
+    expect((await logs()).map((l) => l.message)).toEqual([
+      'Error: Google is down',
+      'Error: Google is down (failure emailed)',
+      'Error: Google is down (failure emailed)',
+    ]);
+  });
+
+  it('emails when the last run failed before failures were emailed about', async () => {
+    await sql`INSERT INTO sync_log (sync_type, status, message) VALUES ('calendar', 'error', 'Error: Google is down')`;
+    shows.error = new Error('Google is down');
+    await contentSync.run('shows', { trigger: 'cron' });
+    await contentSync.run('shows', { trigger: 'cron' });
+    expect(emails()).toHaveLength(1);
+  });
+
+  it('describes 10 failures and counts the rest', async () => {
+    shows.items = many(12, badShow);
+    await contentSync.run('shows', { trigger: 'cron' });
+
+    const { failures } = emails()[0].details as { failures: string[] };
+    expect(failures).toHaveLength(11);
+    expect(failures.at(-1)).toBe('and 2 more');
+  });
+
+  it('emails once while runs keep failing, and again if they break after recovering', async () => {
+    shows.items = [badShow(1)];
+    await contentSync.run('shows', { trigger: 'cron' });
+    await contentSync.run('shows', { trigger: 'cron' });
+    shows.error = new Error('Google is down');
+    await contentSync.run('shows', { trigger: 'webhook' });
+    expect(emails()).toHaveLength(1);
+    expect(reportError).toHaveBeenCalledTimes(3);
+
+    shows.error = null;
+    shows.items = [show(1)];
+    await contentSync.run('shows', { trigger: 'cron' });
+    expect(emails()).toHaveLength(1);
+
+    shows.items = [badShow(1)];
+    await contentSync.run('shows', { trigger: 'webhook' });
+    expect(emails()).toHaveLength(2);
+  });
+
+  it('emails about one content type while another is already failing', async () => {
+    shows.error = new Error('Google is down');
+    videos.error = new Error('Google is down');
+    await contentSync.run('shows', { trigger: 'cron' });
+    await contentSync.run('videos', { trigger: 'cron' });
+    expect(emails()).toHaveLength(2);
+  });
+
+  it('still emails when the database is down', async () => {
+    await sql`ALTER TABLE sync_log RENAME TO sync_log_away`;
+    try {
+      const result = await contentSync.run('shows', { trigger: 'cron' });
+      expect(result.outcome).toBe('failed');
+      expect(emails()).toMatchObject([{ type: 'sync_failed' }]);
+    } finally {
+      await sql`ALTER TABLE sync_log_away RENAME TO sync_log`;
+    }
   });
 });
 

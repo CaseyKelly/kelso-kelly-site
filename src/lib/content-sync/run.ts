@@ -15,6 +15,9 @@ const DEFAULT_BUDGET_MS = 45 * 1000;
 const GUARD_MIN_COUNT = 5;
 const GUARD_MAX_SHARE = 0.2;
 
+/** Failures a failure email describes before it only counts the rest */
+const MAX_EMAILED_FAILURES = 10;
+
 /** What differs between content types; runContentSync holds everything they share */
 export interface ContentDefinition<Item extends SourceItem> {
   name: string;
@@ -66,10 +69,9 @@ function summarize(counts: RunCounts): string {
 
 type FinalOutcome = Exclude<SyncResult['outcome'], 'throttled'>;
 
-const LOG_STATUS: Record<FinalOutcome, DbSyncLog['status']> = {
+const LOG_STATUS: Record<Exclude<FinalOutcome, 'failed'>, DbSyncLog['status']> = {
   synced: 'success',
   removals_held: 'removals_held',
-  failed: 'error',
 };
 
 function finalOutcome(counts: RunCounts): FinalOutcome {
@@ -90,10 +92,37 @@ export async function runContentSync<Item extends SourceItem>(
   const { trigger, budgetMs = DEFAULT_BUDGET_MS } = request;
   const deadline = Date.now() + budgetMs;
   const counts = emptyCounts();
+  /** One line per failure, for the failure email */
+  const failures: string[] = [];
 
   function report(error: unknown, step: string, extra?: Record<string, unknown>): void {
     console.error(`Content sync of ${name} failed at ${step}:`, error);
     reportError(error, { area, tags: { trigger, step }, extra });
+  }
+
+  function fail(what: string, error: unknown, step: string, extra?: Record<string, unknown>): void {
+    failures.push(`${what}: ${error}`);
+    report(error, step, extra);
+  }
+
+  /**
+   * Email about a failed run, unless an earlier run in the same spell of
+   * failures already did. Then log it, noting whether that email has gone out.
+   * If it hasn't, the next failed run tries again.
+   */
+  async function emailAndLogFailure(problem: string, logMessage: string, alreadyEmailed: boolean): Promise<void> {
+    const unlisted = failures.length - MAX_EMAILED_FAILURES;
+    const emailed =
+      alreadyEmailed ||
+      (await sendWebhookAlert({
+        type: 'sync_failed',
+        message: `${problem} You normally won't get another email about this until a sync of ${name} has worked and then failed again.`,
+        details: {
+          failures: [...failures.slice(0, MAX_EMAILED_FAILURES), ...(unlisted > 0 ? [`and ${unlisted} more`] : [])],
+          counts,
+        },
+      }));
+    await log('error', emailed ? `${logMessage}${store.FAILURE_EMAILED}` : logMessage);
   }
 
   async function log(status: DbSyncLog['status'], message: string): Promise<void> {
@@ -116,7 +145,7 @@ export async function runContentSync<Item extends SourceItem>(
         counts.unchanged += known.length - updated;
       } catch (error) {
         counts.failed += known.length;
-        report(error, 'update-stored');
+        fail(`Updating the ${known.length} ${name} already on the site`, error, 'update-stored');
       }
     }
 
@@ -129,7 +158,7 @@ export async function runContentSync<Item extends SourceItem>(
         counts[await content.write(item)]++;
       } catch (error) {
         counts.failed++;
-        report(error, 'write', { key: item.key });
+        fail(item.title, error, 'write', { key: item.key });
       }
     }
   }
@@ -155,7 +184,7 @@ export async function runContentSync<Item extends SourceItem>(
         counts.removed++;
       } catch (error) {
         counts.failed++;
-        report(error, 'remove', { key });
+        fail(`Removing one that is gone from Google (${key})`, error, 'remove', { key });
       }
     }
   }
@@ -182,11 +211,19 @@ export async function runContentSync<Item extends SourceItem>(
     const summary = summarize(counts);
     console.log(`Content sync of ${name} complete - ${summary}`);
 
-    const isNewHold = counts.held > 0 && !(await store.lastRunHeldRemovals(logType));
+    const lastRun = await store.lastRun(logType);
     const outcome = finalOutcome(counts);
-    await log(LOG_STATUS[outcome], summary);
+    if (outcome === 'failed') {
+      await emailAndLogFailure(
+        `Not all ${name} could be synced. The site keeps what it already had for the ones that failed.`,
+        summary,
+        lastRun.failureEmailed
+      );
+    } else {
+      await log(LOG_STATUS[outcome], summary);
+    }
 
-    if (isNewHold) {
+    if (counts.held > 0 && !lastRun.held) {
       await sendWebhookAlert({
         type: 'removals_held',
         message:
@@ -204,7 +241,13 @@ export async function runContentSync<Item extends SourceItem>(
     };
   } catch (error) {
     report(error, 'run');
-    await log('error', `${error}`);
+    failures.unshift(`${error}`);
+    // If the database is down we can't tell whether we've emailed, so email anyway
+    const alreadyEmailed = await store.lastRun(logType).then(
+      (lastRun) => lastRun.failureEmailed,
+      () => false
+    );
+    await emailAndLogFailure(`The sync of ${name} failed, so the site may be out of date.`, `${error}`, alreadyEmailed);
     return { success: false, outcome: 'failed', message: `Failed to sync ${name}: ${error}`, details: counts };
   }
 }

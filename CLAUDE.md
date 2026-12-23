@@ -91,6 +91,8 @@ Every type follows the same rules, in `run.ts`:
 3. **Write** each item. One that fails is reported and counted, the rest carry on, and the run fails at the end. New photos not started within the time budget (`budgetMs`, 45s by default) are deferred to the next run.
 4. **Remove** what the Source no longer lists, unless the Removal guard holds it: 5 or more items and over 20% of what's stored, or an empty listing. A held removal doesn't fail the run. It is logged as `removals_held`, reported to Sentry on every run, and emailed when the previous run wasn't holding any. To apply it, `POST` to the sync route with `?release-held-removals=true`.
 
+When runs of a type start failing, whether one item failed or the whole run, content sync sends a `sync_failed` alert email that lists what failed and why. It sends one email per spell of failures: `store.lastRun()` checks whether the previous run in `sync_log` failed and was emailed about. A failed run's `sync_log` message ends in `(failure emailed)` once that email has gone out. Without it, the next failed run sends one. If the database is down none of that can be checked, so every failed run sends an email. Every failure also goes to Sentry.
+
 `run()` never rejects. It returns a `SyncResult` (`success`, `outcome`, `message`, `details`). `request.trigger` (`'webhook' | 'cron' | 'manual'`) is written to `sync_log.triggered_by`; the sync routes' GET handlers use `syncTriggerFor(request)` (`'cron'` for `user-agent: vercel-cron`).
 
 The module owns its SQL (`store.ts`), not `db.ts`, which only prunes old `sync_log` rows. It has two seams, each with a production adapter and a fake: a `ContentSource` per type (`google-sources.ts`) and `PhotoAssets` (`blob-photo-assets.ts`). The integration tests run it against real Postgres with the fakes. `image-optimizer` must only be loaded with `await import()`, so only photo runs load sharp; ESLint enforces this.
@@ -187,6 +189,7 @@ REVALIDATE_SECRET                 # Bearer token for /api/revalidate
 RESEND_API_KEY                    # Resend API key for emails
 RESEND_FROM_EMAIL                 # Sender address, on a domain verified in Resend. onboarding@resend.dev only delivers to the Resend account's owner
 CONTACT_EMAIL                     # Who gets contact form messages: Casey, who forwards the real ones to Kelso
+ALERT_EMAIL                       # Recipient for alert emails (failing syncs, held removals, channel problems); without it none are sent. Only production sends them
 SENTRY_DSN                        # Sentry DSN, server/edge runtimes (org: caseykelly, project: sentry-casey-kelly)
 NEXT_PUBLIC_SENTRY_DSN            # Same Sentry DSN, exposed to the browser bundle
 SITE_URL                          # Optional: public base URL Google sends webhook notifications to (defaults to https://kelso-kelly-site.vercel.app)
@@ -237,7 +240,7 @@ The module owns the `webhook_channels` SQL (`store.ts`), not `db.ts`. Google sit
 
 - **Checking a notification.** `webhookChannels.verify(headers, target)` looks for a `webhook_channels` row with the message's `X-Goog-Channel-ID` and `X-Goog-Resource-ID` that serves that Watch target. A forged POST can't start work, and a videos channel can't trigger the photos endpoint.
 - **Checking a handshake.** Google sends it before the new channel's row is saved, so there is no row to look for. The receiver checks the channel token instead, an HMAC of the channel ID keyed by `GOOGLE_PRIVATE_KEY` (`src/lib/webhook-token.ts`). Every `watch()` sends one, and Google echoes it back in `X-Goog-Channel-Token`.
-- **When work fails.** You get a `push_failed` alert email. Content sync reports its own failures to Sentry, and the receiver reports the rest under the endpoint's `area`.
+- **When work fails.** Content sync reports and emails its own failures. If the YouTube upload can't be started, the receiver reports it to Sentry under `webhook-drive-videos` and sends a `push_failed` alert email.
 - **Activity.** `store.ts` owns the `webhook_activity` SQL. Each endpoint has one row with its last handshake, notification and rejection, plus counts. Rows are per endpoint, not per channel, because renewal replaces channels (Drive channels last 24 hours, calendar channels 7 days). `/api/webhooks/status` returns them as `activity`, which shows whether Google is still delivering.
 
 ### Vercel Cron Jobs

@@ -7,6 +7,14 @@ on:
     - cron: '0 */6 * * *'
   workflow_dispatch: {}
 
+# One run at a time: a video is recorded only after it uploads, so overlapping
+# runs would upload it twice. GitHub keeps only the newest waiting run and shows
+# the ones it replaced as cancelled; nothing is missed, since each run covers the
+# whole folder.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest

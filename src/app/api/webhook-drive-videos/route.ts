@@ -1,76 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { checkWebhookDelivery } from '@/lib/webhook-delivery';
-import { triggerYoutubeSyncWorkflow } from '@/lib/github-actions';
-import { sendWebhookAlert } from '@/lib/notifications';
-import { reportError } from '@/lib/report-error';
+import { pushReceiver } from '@/lib/push-receiver';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 15; // Only needs to fire a GitHub API call, not do the upload itself
+export const maxDuration = 15; // Only starts the YouTube upload workflow, which runs on GitHub
 
-/**
- * POST /api/webhook-drive-videos
- * Receives webhook notifications from Google Drive when the videos folder changes.
- *
- * Unlike /api/webhook-drive (photos), this does NOT sync in-request — it triggers
- * the sync-drive-videos-to-youtube GitHub Actions workflow, since Drive video
- * downloads + YouTube uploads can be slow/large enough to risk a function timeout.
- * The workflow's own 6-hour cron remains the fallback if this dispatch fails.
- */
-export async function POST(request: NextRequest) {
-  try {
-    const resourceState = request.headers.get('x-goog-resource-state');
-    const channelId = request.headers.get('x-goog-channel-id');
-    const resourceId = request.headers.get('x-goog-resource-id');
-
-    console.log('Drive videos webhook received:', { resourceState, channelId, resourceId });
-
-    const delivery = await checkWebhookDelivery(request, 'webhook-drive-videos', 'videos');
-
-    // Sync message - just acknowledge
-    if (delivery === 'handshake') {
-      return NextResponse.json({ received: true });
-    }
-
-    if (delivery === 'rejected') {
-      return NextResponse.json({ error: 'Unknown channel' }, { status: 403 });
-    }
-
-    if (resourceState === 'change' || resourceState === 'update' || resourceState === 'exists') {
-      try {
-        await triggerYoutubeSyncWorkflow();
-        console.log('Triggered sync-drive-videos-to-youtube workflow');
-        return NextResponse.json({ received: true, dispatched: true });
-      } catch (error) {
-        console.error('Failed to trigger YouTube sync workflow:', error);
-        reportError(error, { area: 'webhook-drive-videos' });
-
-        await sendWebhookAlert({
-          type: 'renewal_failed',
-          message: 'Drive videos webhook triggered but failed to dispatch the YouTube sync workflow',
-          details: { error: String(error) },
-        });
-
-        // Still 200 so Google doesn't retry-storm us; the workflow's cron is the fallback
-        return NextResponse.json({ received: true, dispatched: false, error: String(error) }, { status: 200 });
-      }
-    }
-
-    return NextResponse.json({ received: true });
-  } catch (error) {
-    console.error('Error processing drive videos webhook:', error);
-    reportError(error, { area: 'webhook-drive-videos' });
-    return NextResponse.json({ received: true, error: `${error}` });
-  }
-}
-
-/**
- * GET /api/webhook-drive-videos
- * Health check endpoint
- */
-export async function GET() {
-  return NextResponse.json({
-    endpoint: '/api/webhook-drive-videos',
-    description: 'Google Drive webhook receiver for the videos folder (triggers YouTube upload workflow)',
-    status: 'active',
-  });
+/** POST /api/webhook-drive-videos: Google calls this when the videos folder changes */
+export async function POST(request: Request): Promise<Response> {
+  return pushReceiver.receive(request, 'videos');
 }

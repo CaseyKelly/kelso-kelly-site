@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getWebhookActivity } from '@/lib/db';
+import { pushReceiver } from '@/lib/push-receiver';
 import { webhookChannels } from '@/lib/webhook-channels';
 import { denyUnlessAuthorized } from '@/lib/route-access';
 
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const now = Date.now();
     const [{ channels, missingTargets, duplicatedTargets }, activity] = await Promise.all([
       webhookChannels.status(),
-      getWebhookActivity(),
+      pushReceiver.activity(),
     ]);
 
     const webhooks = channels.map((channel) => ({

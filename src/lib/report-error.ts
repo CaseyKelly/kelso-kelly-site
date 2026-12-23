@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/nextjs';
 
-import type { WebhookEndpoint } from '@/lib/db';
+import type { WebhookEndpoint } from '@/lib/push-receiver/types';
 
 /**
  * The job or route that failed, sent as Sentry's `area` tag. A fixed list so a
@@ -26,8 +26,8 @@ export interface ReportErrorContext {
 /**
  * Send a caught error to Sentry as an issue.
  *
- * Routes here catch their errors and return JSON (webhooks must still answer
- * Google with a 200), so Next.js never sees them and Sentry's automatic
+ * Routes here catch their errors and return JSON (push receivers must still
+ * answer Google), so Next.js never sees them and Sentry's automatic
  * request-error capture misses them. Call this from those catch blocks.
  * A no-op when Sentry isn't initialized (tests, local dev without a DSN).
  */

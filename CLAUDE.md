@@ -123,9 +123,9 @@ src/app/api/
   sync-calendar/route.ts    # Manual calendar sync trigger
   sync-photos/route.ts       # Manual photo sync trigger
   sync-videos/route.ts       # Manual video sync trigger
-  webhook-calendar/route.ts  # Google Calendar webhook receiver
-  webhook-drive/route.ts     # Google Drive webhook receiver (photos folder)
-  webhook-drive-videos/route.ts # Google Drive webhook receiver (videos folder) - triggers GitHub Actions, doesn't sync in-request
+  webhook-calendar/route.ts  # Push receiver for the show calendar
+  webhook-drive/route.ts     # Push receiver for the photos folder
+  webhook-drive-videos/route.ts # Push receiver for the videos folder - triggers GitHub Actions, doesn't sync in-request
   contact/route.ts           # Contact form submission handler
   events/[id]/ics/route.ts   # Public .ics download for one show ("Add to calendar")
   cron/reconcile-webhooks/   # 12-hourly webhook channel reconcile: renew, create missing, retire duplicates/stale (Vercel cron)
@@ -146,11 +146,11 @@ If the env var is unset, the route refuses every request and logs a warning. To 
 
 `POST` to a sync route with `?release-held-removals=true` also applies the removals the Removal guard is holding.
 
-The Google webhook receivers (`webhook-calendar`, `webhook-drive`, `webhook-drive-videos`) each run `checkWebhookDelivery()` (`src/lib/webhook-delivery.ts`) first. It verifies every non-`sync` notification with `webhookChannels.verify(headers, target)` (the `X-Goog-Channel-ID` + `X-Goog-Resource-ID` pair must match a `webhook_channels` row for that Watch target, so a videos channel can't trigger the photos endpoint), and the receiver returns 403 otherwise, so a forged POST can't force a sync or dispatch the YouTube workflow. The `sync` handshake arrives before a new channel's row is saved, so it's verified differently: every `watch()` sends a channel token (an HMAC of the channel ID keyed by `GOOGLE_PRIVATE_KEY`, see `src/lib/webhook-token.ts`), which Google echoes back in `X-Goog-Channel-Token`, and a handshake without the right token gets a 403. `checkWebhookDelivery()` also calls `recordWebhookActivity()`, which updates that endpoint's row in `webhook_activity` (last verified handshake, last verified notification, last 403 rejection, plus counts). The table is keyed by endpoint, not channel, because renewal replaces channels: Drive channels last 24 hours and calendar channels 7 days. `/api/webhooks/status` returns these rows as `activity`, so you can tell whether Google is still delivering.
+The push receivers (`webhook-calendar`, `webhook-drive`, `webhook-drive-videos`) each pass the request and their Watch target to `pushReceiver.receive()`; see "Push receivers" below.
 
 `/api/contact` drops bot submissions with a fake 200 (honeypot field `website` filled in, or `formElapsedMs` missing or under 3s; see `src/lib/contact-spam.ts`) and rate limits real ones to 5 per IP per hour via the `contact_rate_limits` table (one atomic upsert, fails open on DB errors).
 
-Code that catches its own errors (content sync runs, webhook receivers, the reconcile and sync-log cleanup crons, contact email) reports them with `reportError()` from `src/lib/report-error.ts`, which tags the Sentry issue with an `area` (a `ReportArea` union, so typos can't split tags). A content sync run reports each item that fails. Next.js never sees errors that are caught and turned into a JSON response, so without this call they would never reach Sentry. The server and edge Sentry configs also forward `console.warn`/`console.error` to Sentry Logs through `consoleLoggingIntegration`. Vercel keeps runtime logs for about a day, so this keeps webhook rejections and sync failures searchable for longer. Never `console.warn`/`console.error` contact form contents.
+Code that catches its own errors (content sync runs, push receivers, the reconcile and sync-log cleanup crons, contact email) reports them with `reportError()` from `src/lib/report-error.ts`, which tags the Sentry issue with an `area` (a `ReportArea` union, so typos can't split tags). A content sync run reports each item that fails. Next.js never sees errors that are caught and turned into a JSON response, so without this call they would never reach Sentry. The server and edge Sentry configs also forward `console.warn`/`console.error` to Sentry Logs through `consoleLoggingIntegration`. Vercel keeps runtime logs for about a day, so this keeps webhook rejections and sync failures searchable for longer. Never `console.warn`/`console.error` contact form contents.
 
 Every cron in `vercel.json` has a Sentry cron monitor in `src/lib/cron-monitor.ts` (`CRON_MONITORS`, whose schedules a test keeps in sync with `vercel.json`). Route `GET` handlers check auth first, then run the job through `withCronMonitor()`, which only checks in for `user-agent: vercel-cron` requests and marks the check-in failed on a non-2xx response or a `success: false` body.
 
@@ -216,11 +216,29 @@ Required as a Vercel env var (in addition to the above) so the videos Drive webh
 GITHUB_ACTIONS_TOKEN                # Fine-grained GitHub PAT, Actions:read+write on this repo only
 ```
 
-`/api/webhook-drive-videos` receives the Drive push notification and calls GitHub's `workflow_dispatch` API — it does not perform the upload itself. ### Webhook channels
+`/api/webhook-drive-videos` receives the Drive push notification and calls GitHub's `workflow_dispatch` API — it does not perform the upload itself. The workflow runs one at a time (its `concurrency` group): a video is recorded in `youtube_uploads` only after it uploads, so overlapping runs would upload it twice. GitHub keeps only the newest waiting run and shows the ones it replaced as cancelled.
+
+### Webhook channels
 
 `src/lib/webhook-channels/` owns the whole lifecycle of Google push-notification channels (terms in `CONTEXT.md`). The Watch targets come from env: `GOOGLE_CALENDAR_ID`, `GOOGLE_DRIVE_PHOTOS_FOLDER_ID` and `GOOGLE_DRIVE_VIDEOS_FOLDER_ID`, with endpoints built from `SITE_URL` (optional; defaults to `https://kelso-kelly-site.vercel.app`). `webhookChannels.reconcile()` makes the live channels match those targets: it renews any channel with under 18h left (new channel first, then stops the old one), creates one for any target that has none, and retires duplicates and channels for unconfigured targets or old endpoints. `/api/cron/reconcile-webhooks` runs it every 12 hours, so adding a folder env var takes effect within 12 hours; `POST /api/webhooks/setup` (with `WEBHOOK_SETUP_SECRET`) runs it immediately and is safe to repeat.
 
 The module owns the `webhook_channels` SQL (`store.ts`), not `db.ts`. Google sits behind the `ChannelProvider` interface: `google-provider.ts` in production, `fake-provider.ts` in the integration tests, which run the module against real Postgres.
+
+### Push receivers
+
+`src/lib/push-receiver/` handles every message Google sends to the three endpoints (terms in `CONTEXT.md`). `pushReceiver.receive(request, target)` checks the message, records it, starts the target's work and returns the answer:
+
+| Message                                                               | Work started                                                                           | Answer                      |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------- |
+| Handshake (`X-Goog-Resource-State: sync`) with a valid channel token  | None                                                                                   | 200                         |
+| Handshake with a bad token, or a notification from an unknown channel | None                                                                                   | 403                         |
+| Verified push notification, whatever kind of change it reports        | `contentSync.run('shows')`, `contentSync.run('photos')` or the YouTube upload workflow | 200, even if the work fails |
+| The channel couldn't be checked (e.g. the database is down)           | None                                                                                   | 503, so Google retries      |
+
+- **Checking a notification.** `webhookChannels.verify(headers, target)` looks for a `webhook_channels` row with the message's `X-Goog-Channel-ID` and `X-Goog-Resource-ID` that serves that Watch target. A forged POST can't start work, and a videos channel can't trigger the photos endpoint.
+- **Checking a handshake.** Google sends it before the new channel's row is saved, so there is no row to look for. The receiver checks the channel token instead, an HMAC of the channel ID keyed by `GOOGLE_PRIVATE_KEY` (`src/lib/webhook-token.ts`). Every `watch()` sends one, and Google echoes it back in `X-Goog-Channel-Token`.
+- **When work fails.** You get a `push_failed` alert email. Content sync reports its own failures to Sentry, and the receiver reports the rest under the endpoint's `area`.
+- **Activity.** `store.ts` owns the `webhook_activity` SQL. Each endpoint has one row with its last handshake, notification and rejection, plus counts. Rows are per endpoint, not per channel, because renewal replaces channels (Drive channels last 24 hours, calendar channels 7 days). `/api/webhooks/status` returns them as `activity`, which shows whether Google is still delivering.
 
 ### Vercel Cron Jobs
 
@@ -285,13 +303,14 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 
 ## Key Files
 
-- `src/lib/db.ts` - Database connection, types, page queries, and webhook activity and rate-limit queries
+- `src/lib/db.ts` - Database connection, types, page queries, and rate-limit queries
 - `src/lib/content-sync/` - Content sync for shows, photos and videos: run rules, sync SQL, Google adapters
 - `src/lib/google-calendar.ts` - Google Calendar API integration
 - `src/lib/google-drive.ts` - Google Drive API integration
 - `src/lib/google-sheets.ts` - Google Sheets API integration
 - `src/lib/image-optimizer.ts` - Sharp-based image optimization
 - `src/lib/webhook-channels/` - Google webhook channel lifecycle: reconcile, verify, status
+- `src/lib/push-receiver/` - Handles Google's push notifications: check, record, start the work, answer
 - `src/lib/event-links.ts` - Show start times in America/Denver, Google Calendar / .ics / directions links
 - `src/lib/next-show.ts` - Countdown logic behind the home page's next-show badge (`src/components/NextShowCountdown.tsx`)
 - `src/components/ui/Reveal.tsx` - Scroll-in reveal; only hides content that starts below the fold, after hydration, and skips reduced motion

@@ -37,3 +37,15 @@ _Avoid_: webhook, subscription, watch
 **Reconcile**:
 Bringing the live Channels into line with the configured Watch targets: renewing Channels close to expiry, creating one for any target that has none, and retiring Channels that are duplicates or serve no configured target.
 _Avoid_: renew (only one part of it), self-heal, sync (reserved for content sync)
+
+**Push notification**:
+Google's message that something in a Watch target changed. It says that there was a change, not what the change was.
+_Avoid_: webhook, delivery, event
+
+**Handshake**:
+The first message Google sends on a new Channel, to confirm it is open. It carries no change.
+_Avoid_: sync message (sync is reserved for content sync), ping
+
+**Push receiver**:
+What takes in Google's messages for a Watch target, refuses any that didn't come from one of the site's own Channels, and starts the work a change calls for.
+_Avoid_: webhook, webhook handler, listener

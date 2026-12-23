@@ -162,66 +162,6 @@ export async function cleanupOldSyncLogs(daysToKeep = 30): Promise<number> {
   return result.length;
 }
 
-/** A Google push-notification receiver route, named by its path under /api */
-export type WebhookEndpoint = 'webhook-calendar' | 'webhook-drive' | 'webhook-drive-videos';
-
-/**
- * What a receiver saw: Google's 'sync' handshake for a new channel, a verified
- * change notification, or a notification refused because its channel is unknown.
- */
-export type WebhookActivityKind = 'handshake' | 'notification' | 'rejected';
-
-export interface DbWebhookActivity {
-  endpoint: WebhookEndpoint;
-  last_handshake_at: Date | null;
-  last_notification_at: Date | null;
-  notification_count: number;
-  last_rejected_at: Date | null;
-  rejected_count: number;
-}
-
-/**
- * Record one webhook delivery against its endpoint. Never throws: it only
- * feeds monitoring, so a DB hiccup here must not fail the webhook itself.
- */
-export async function recordWebhookActivity(endpoint: WebhookEndpoint, kind: WebhookActivityKind): Promise<void> {
-  const isHandshake = kind === 'handshake';
-  const isNotification = kind === 'notification';
-  const isRejected = kind === 'rejected';
-
-  try {
-    await sql`
-      INSERT INTO webhook_activity (
-        endpoint, last_handshake_at, last_notification_at, notification_count, last_rejected_at, rejected_count
-      )
-      VALUES (
-        ${endpoint},
-        CASE WHEN ${isHandshake} THEN NOW() END,
-        CASE WHEN ${isNotification} THEN NOW() END,
-        CASE WHEN ${isNotification} THEN 1 ELSE 0 END,
-        CASE WHEN ${isRejected} THEN NOW() END,
-        CASE WHEN ${isRejected} THEN 1 ELSE 0 END
-      )
-      ON CONFLICT (endpoint) DO UPDATE SET
-        last_handshake_at = COALESCE(EXCLUDED.last_handshake_at, webhook_activity.last_handshake_at),
-        last_notification_at = COALESCE(EXCLUDED.last_notification_at, webhook_activity.last_notification_at),
-        notification_count = webhook_activity.notification_count + EXCLUDED.notification_count,
-        last_rejected_at = COALESCE(EXCLUDED.last_rejected_at, webhook_activity.last_rejected_at),
-        rejected_count = webhook_activity.rejected_count + EXCLUDED.rejected_count
-    `;
-  } catch (error) {
-    console.warn(`Could not record ${kind} for ${endpoint}:`, error);
-  }
-}
-
-export async function getWebhookActivity(): Promise<DbWebhookActivity[]> {
-  const result = await sql`
-    SELECT * FROM webhook_activity
-    ORDER BY endpoint ASC
-  `;
-  return result as DbWebhookActivity[];
-}
-
 export interface ContactRateLimitResult {
   /** Requests made by this IP in the current window, including this one */
   count: number;

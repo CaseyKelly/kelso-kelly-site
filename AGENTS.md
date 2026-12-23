@@ -296,6 +296,9 @@ Required for local development (in `.env.local`):
 - `GOOGLE_CALENDAR_ID` - Calendar to sync from
 - `GOOGLE_DRIVE_PHOTOS_FOLDER_ID` - Photos folder ID
 - `GOOGLE_VIDEOS_SHEET_ID` - Videos spreadsheet ID
+- `CRON_SECRET` - Bearer token for the cron and sync routes
+- `WEBHOOK_SETUP_SECRET` - Bearer token for `/api/webhooks/{setup,status,cleanup}`
+- `REVALIDATE_SECRET` - Bearer token for `/api/revalidate`
 
 ## Key Architecture Decisions
 
@@ -311,10 +314,8 @@ Required for local development (in `.env.local`):
 
 ```typescript
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = denyUnlessAuthorized(request, 'CRON_SECRET'); // from '@/lib/route-access'
+  if (denied) return denied;
   // ... handle request
 }
 ```

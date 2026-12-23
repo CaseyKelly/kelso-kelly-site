@@ -15,7 +15,7 @@ const synced: SyncResult = { success: true, outcome: 'synced', message: 'ok', de
 beforeEach(() => {
   mockedSync.mockReset();
   mockedSync.mockResolvedValue(synced);
-  delete process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'super-secret';
 });
 
 describe('POST /api/sync-videos', () => {
@@ -24,7 +24,12 @@ describe('POST /api/sync-videos', () => {
     ['?release-held-removals=true', true],
   ])('with query "%s", releases held removals: %s', async (query, releaseHeldRemovals) => {
     mockedSync.mockResolvedValue(synced);
-    await POST(new NextRequest(`http://localhost/api/sync-videos${query}`, { method: 'POST' }));
+    await POST(
+      new NextRequest(`http://localhost/api/sync-videos${query}`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer super-secret' },
+      })
+    );
     expect(mockedSync).toHaveBeenCalledExactlyOnceWith('videos', {
       trigger: 'manual',
       releaseHeldRemovals,
@@ -32,7 +37,6 @@ describe('POST /api/sync-videos', () => {
   });
 
   it('rejects an incorrect CRON_SECRET bearer token', async () => {
-    process.env.CRON_SECRET = 'super-secret';
     const request = new NextRequest('http://localhost/api/sync-videos', {
       method: 'POST',
       headers: { authorization: 'Bearer wrong' },
@@ -45,21 +49,22 @@ describe('POST /api/sync-videos', () => {
 
 describe('GET /api/sync-videos', () => {
   it('records a manual trigger for any other request', async () => {
-    const request = new NextRequest('http://localhost/api/sync-videos');
+    const request = new NextRequest('http://localhost/api/sync-videos', {
+      headers: { authorization: 'Bearer super-secret' },
+    });
     await GET(request);
     expect(mockedSync).toHaveBeenCalledWith('videos', { trigger: 'manual' });
   });
 
   it('records a cron trigger for a Vercel Cron request', async () => {
     const request = new NextRequest('http://localhost/api/sync-videos', {
-      headers: { 'user-agent': 'vercel-cron/1.0' },
+      headers: { 'user-agent': 'vercel-cron/1.0', authorization: 'Bearer super-secret' },
     });
     await GET(request);
     expect(mockedSync).toHaveBeenCalledWith('videos', { trigger: 'cron' });
   });
 
   it('rejects an incorrect CRON_SECRET bearer token', async () => {
-    process.env.CRON_SECRET = 'super-secret';
     const request = new NextRequest('http://localhost/api/sync-videos', {
       headers: { authorization: 'Bearer wrong' },
     });

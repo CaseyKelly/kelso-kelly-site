@@ -93,7 +93,7 @@ BLOB_READ_WRITE_TOKEN=...
 # Site Configuration
 SITE_URL=https://kelso-kelly-site.vercel.app
 
-# Secrets (optional)
+# Secrets (a route refuses every request if its secret is missing)
 CRON_SECRET=...
 REVALIDATE_SECRET=...
 WEBHOOK_SETUP_SECRET=...
@@ -122,13 +122,16 @@ Photos from Google Drive are:
 ### Manual Testing
 ```bash
 # Trigger calendar sync
-curl -X POST https://kelso-kelly-site.vercel.app/api/sync-calendar
+curl -X POST https://kelso-kelly-site.vercel.app/api/sync-calendar \
+  -H "Authorization: Bearer YOUR_CRON_SECRET"
 
 # Trigger photo sync
-curl -X POST https://kelso-kelly-site.vercel.app/api/sync-photos
+curl -X POST https://kelso-kelly-site.vercel.app/api/sync-photos \
+  -H "Authorization: Bearer YOUR_CRON_SECRET"
 
 # Trigger video sync
-curl -X POST https://kelso-kelly-site.vercel.app/api/sync-videos
+curl -X POST https://kelso-kelly-site.vercel.app/api/sync-videos \
+  -H "Authorization: Bearer YOUR_CRON_SECRET"
 ```
 
 ## Common Tasks

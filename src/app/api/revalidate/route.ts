@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { type NextRequest, NextResponse } from 'next/server';
+import { denyUnlessAuthorized } from '@/lib/route-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,12 +10,10 @@ export const dynamic = 'force-dynamic';
  * Can be called after syncing data to immediately update the site
  */
 export async function POST(req: NextRequest) {
-  try {
-    const secret = req.nextUrl.searchParams.get('secret');
-    if (!process.env.REVALIDATE_SECRET || secret !== process.env.REVALIDATE_SECRET) {
-      return new NextResponse('Invalid secret', { status: 401 });
-    }
+  const denied = denyUnlessAuthorized(req, 'REVALIDATE_SECRET');
+  if (denied) return denied;
 
+  try {
     const body = await req.json();
     const { path, paths } = body;
 
@@ -38,16 +37,14 @@ export async function POST(req: NextRequest) {
 }
 
 /**
- * GET /api/revalidate?path=/schedule&secret=xxx
+ * GET /api/revalidate?path=/schedule
  * Revalidate via GET request (useful for testing)
  */
 export async function GET(req: NextRequest) {
-  try {
-    const secret = req.nextUrl.searchParams.get('secret');
-    if (!process.env.REVALIDATE_SECRET || secret !== process.env.REVALIDATE_SECRET) {
-      return new NextResponse('Invalid secret', { status: 401 });
-    }
+  const denied = denyUnlessAuthorized(req, 'REVALIDATE_SECRET');
+  if (denied) return denied;
 
+  try {
     const path = req.nextUrl.searchParams.get('path') || '/';
 
     revalidatePath(path);

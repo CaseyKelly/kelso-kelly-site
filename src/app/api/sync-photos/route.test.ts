@@ -18,13 +18,13 @@ const failed = (message: string): SyncResult => ({
   details: emptyCounts(),
 });
 
-function makeRequest(headers: Record<string, string> = {}) {
+function makeRequest(headers: Record<string, string> = { authorization: 'Bearer super-secret' }) {
   return new NextRequest('http://localhost/api/sync-photos', { headers });
 }
 
 beforeEach(() => {
   mockedSync.mockReset();
-  delete process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'super-secret';
 });
 
 describe('GET /api/sync-photos', () => {
@@ -36,7 +36,6 @@ describe('GET /api/sync-photos', () => {
   });
 
   it('rejects an incorrect CRON_SECRET bearer token', async () => {
-    process.env.CRON_SECRET = 'super-secret';
     const response = await GET(makeRequest({ authorization: 'Bearer wrong' }));
     expect(response.status).toBe(401);
     expect(mockedSync).not.toHaveBeenCalled();
@@ -55,7 +54,12 @@ describe('POST /api/sync-photos', () => {
     ['?release-held-removals=true', true],
   ])('with query "%s", releases held removals: %s', async (query, releaseHeldRemovals) => {
     mockedSync.mockResolvedValue(synced);
-    await POST(new NextRequest(`http://localhost/api/sync-photos${query}`, { method: 'POST' }));
+    await POST(
+      new NextRequest(`http://localhost/api/sync-photos${query}`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer super-secret' },
+      })
+    );
     expect(mockedSync).toHaveBeenCalledExactlyOnceWith('photos', {
       trigger: 'manual',
       budgetMs: 270_000,
@@ -64,13 +68,12 @@ describe('POST /api/sync-photos', () => {
   });
 
   it('rejects an incorrect CRON_SECRET bearer token', async () => {
-    process.env.CRON_SECRET = 'super-secret';
     const response = await POST(makeRequest({ authorization: 'Bearer wrong' }));
     expect(response.status).toBe(401);
     expect(mockedSync).not.toHaveBeenCalled();
   });
 
-  it('triggers the sync when CRON_SECRET is not configured and returns 200 on success', async () => {
+  it('runs the sync and returns 200 on success', async () => {
     mockedSync.mockResolvedValue(synced);
     const response = await POST(makeRequest());
     expect(response.status).toBe(200);

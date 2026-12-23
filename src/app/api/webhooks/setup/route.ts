@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { webhookChannels } from '@/lib/webhook-channels';
+import { denyUnlessAuthorized } from '@/lib/route-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,14 +12,10 @@ export const dynamic = 'force-dynamic';
  * wait (e.g. right after deploying migration 003, or adding a folder env var).
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  const denied = denyUnlessAuthorized(request, 'WEBHOOK_SETUP_SECRET');
+  if (denied) return denied;
+
   try {
-    const authHeader = request.headers.get('authorization');
-    const secret = process.env.WEBHOOK_SETUP_SECRET || process.env.REVALIDATE_SECRET;
-
-    if (!secret || authHeader !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const report = await webhookChannels.reconcile();
 
     return NextResponse.json({

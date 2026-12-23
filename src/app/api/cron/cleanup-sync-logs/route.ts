@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cleanupOldSyncLogs } from '@/lib/db';
 import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
 import { reportError } from '@/lib/report-error';
+import { denyUnlessAuthorized } from '@/lib/route-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,10 +13,8 @@ const DAYS_TO_KEEP = 30;
  * Daily: delete sync_log rows older than 30 days
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const authHeader = request.headers.get('authorization');
-  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = denyUnlessAuthorized(request, 'CRON_SECRET');
+  if (denied) return denied;
 
   return withCronMonitor(request, CRON_MONITORS['/api/cron/cleanup-sync-logs'], runCleanupJob);
 }

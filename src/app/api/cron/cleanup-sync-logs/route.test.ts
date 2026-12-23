@@ -17,19 +17,18 @@ vi.mock('@sentry/nextjs', () => ({
 
 const mockedCleanup = vi.mocked(cleanupOldSyncLogs);
 
-function makeRequest(headers: Record<string, string> = {}) {
+function makeRequest(headers: Record<string, string> = { authorization: 'Bearer super-secret' }) {
   return new NextRequest('http://localhost/api/cron/cleanup-sync-logs', { headers });
 }
 
 beforeEach(() => {
   mockedCleanup.mockReset();
-  delete process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'super-secret';
 });
 
 describe('GET /api/cron/cleanup-sync-logs', () => {
   it('rejects a request without the CRON_SECRET bearer token', async () => {
-    process.env.CRON_SECRET = 'cron-secret';
-    const response = await GET(makeRequest());
+    const response = await GET(makeRequest({}));
     expect(response.status).toBe(401);
     expect(mockedCleanup).not.toHaveBeenCalled();
   });

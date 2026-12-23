@@ -43,7 +43,7 @@ function report(overrides: Partial<ReconcileReport> = {}): ReconcileReport {
   return { ...r, ok: r.failed.length === 0 };
 }
 
-function cronRequest(headers: Record<string, string> = {}) {
+function cronRequest(headers: Record<string, string> = { authorization: 'Bearer super-secret' }) {
   return new NextRequest('http://localhost/api/cron/reconcile-webhooks', {
     headers: { 'user-agent': 'vercel-cron/1.0', ...headers },
   });
@@ -54,13 +54,12 @@ beforeEach(() => {
   mockedAlert.mockReset().mockResolvedValue(undefined);
   mockedReportError.mockReset();
   checkIns.length = 0;
-  delete process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'super-secret';
 });
 
 describe('GET /api/cron/reconcile-webhooks', () => {
   it('rejects a request without the CRON_SECRET bearer token', async () => {
-    process.env.CRON_SECRET = 'cron-secret';
-    const response = await GET(cronRequest());
+    const response = await GET(cronRequest({}));
     expect(response.status).toBe(401);
     expect(mockedReconcile).not.toHaveBeenCalled();
   });

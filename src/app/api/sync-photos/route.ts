@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { contentSync } from '@/lib/content-sync';
 import { CRON_MONITORS, syncTriggerFor, withCronMonitor } from '@/lib/cron-monitor';
+import { denyUnlessAuthorized } from '@/lib/route-access';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes max execution time (photos can take longer)
@@ -11,14 +12,12 @@ const BUDGET_MS = 270 * 1000;
 /**
  * POST /api/sync-photos
  * Manually trigger a photo sync from Google Drive
- * Requires the CRON_SECRET bearer token when CRON_SECRET is configured
+ * Requires the CRON_SECRET bearer token
  * ?release-held-removals=true also applies removals the Removal guard is holding
  */
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = denyUnlessAuthorized(request, 'CRON_SECRET');
+  if (denied) return denied;
 
   const result = await contentSync.run('photos', {
     trigger: 'manual',
@@ -33,11 +32,9 @@ export async function POST(request: NextRequest) {
  * Trigger photo sync via cron or manual request
  */
 export async function GET(request: NextRequest) {
-  // Verify cron secret if configured (before, and outside, the cron monitor)
-  const authHeader = request.headers.get('authorization');
-  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  // Before, and outside, the cron monitor
+  const denied = denyUnlessAuthorized(request, 'CRON_SECRET');
+  if (denied) return denied;
 
   return withCronMonitor(request, CRON_MONITORS['/api/sync-photos'], async () => {
     const result = await contentSync.run('photos', { trigger: syncTriggerFor(request), budgetMs: BUDGET_MS });

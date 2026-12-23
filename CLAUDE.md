@@ -136,9 +136,17 @@ src/app/api/
   revalidate/                # Manual ISR revalidation trigger
 ```
 
-The sync and cron routes require `Authorization: Bearer <CRON_SECRET>` when `CRON_SECRET` is set (they allow the request when it is unset). `POST` to a sync route with `?release-held-removals=true` also applies the removals the Removal guard is holding.
+`denyUnlessAuthorized()` (`src/lib/route-access.ts`) checks that the caller sent `Authorization: Bearer <secret>`, where the secret is:
 
-The Google webhook receivers (`webhook-calendar`, `webhook-drive`, `webhook-drive-videos`) each run `checkWebhookDelivery()` (`src/lib/webhook-delivery.ts`) first. It verifies every non-`sync` notification with `webhookChannels.verify(headers, target)` (the `X-Goog-Channel-ID` + `X-Goog-Resource-ID` pair must match a `webhook_channels` row for that Watch target, so a videos channel can't trigger the photos endpoint), and the receiver returns 403 otherwise, so a forged POST can't force a sync or dispatch the YouTube workflow. The `sync` handshake arrives before a new channel's row is saved, so it's verified differently: every `watch()` sends a channel token (an HMAC of the channel ID keyed by `GOOGLE_PRIVATE_KEY`, see `src/lib/webhook-token.ts`), which Google echoes back in `X-Goog-Channel-Token`, and a handshake without the right token gets a 403. `checkWebhookDelivery()` also calls `recordWebhookActivity()`, which updates that endpoint's row in `webhook_activity` (last verified handshake, last verified notification, last 403 rejection, plus counts). The table is keyed by endpoint, not channel, because renewal replaces channels: Drive channels last 24 hours and calendar channels 7 days. `/api/webhooks/status` returns these rows as `activity`, so you can tell whether Google is still delivering. `/api/revalidate` and `/api/webhooks/{setup,status,cleanup}` fail closed: they reject every request when their secret env var is unset.
+- `CRON_SECRET` for the sync and cron routes
+- `WEBHOOK_SETUP_SECRET` for `/api/webhooks/{setup,status,cleanup}`. `GET` on setup and cleanup is open and only describes the endpoint.
+- `REVALIDATE_SECRET` for `/api/revalidate`
+
+If the env var is unset, the route refuses every request and logs a warning. To call these routes locally, set the secret in `.env.local`.
+
+`POST` to a sync route with `?release-held-removals=true` also applies the removals the Removal guard is holding.
+
+The Google webhook receivers (`webhook-calendar`, `webhook-drive`, `webhook-drive-videos`) each run `checkWebhookDelivery()` (`src/lib/webhook-delivery.ts`) first. It verifies every non-`sync` notification with `webhookChannels.verify(headers, target)` (the `X-Goog-Channel-ID` + `X-Goog-Resource-ID` pair must match a `webhook_channels` row for that Watch target, so a videos channel can't trigger the photos endpoint), and the receiver returns 403 otherwise, so a forged POST can't force a sync or dispatch the YouTube workflow. The `sync` handshake arrives before a new channel's row is saved, so it's verified differently: every `watch()` sends a channel token (an HMAC of the channel ID keyed by `GOOGLE_PRIVATE_KEY`, see `src/lib/webhook-token.ts`), which Google echoes back in `X-Goog-Channel-Token`, and a handshake without the right token gets a 403. `checkWebhookDelivery()` also calls `recordWebhookActivity()`, which updates that endpoint's row in `webhook_activity` (last verified handshake, last verified notification, last 403 rejection, plus counts). The table is keyed by endpoint, not channel, because renewal replaces channels: Drive channels last 24 hours and calendar channels 7 days. `/api/webhooks/status` returns these rows as `activity`, so you can tell whether Google is still delivering.
 
 `/api/contact` drops bot submissions with a fake 200 (honeypot field `website` filled in, or `formElapsedMs` missing or under 3s; see `src/lib/contact-spam.ts`) and rate limits real ones to 5 per IP per hour via the `contact_rate_limits` table (one atomic upsert, fails open on DB errors).
 
@@ -173,7 +181,9 @@ GOOGLE_CALENDAR_ID                # Calendar to sync from
 GOOGLE_DRIVE_PHOTOS_FOLDER_ID     # Photos folder ID
 GOOGLE_DRIVE_VIDEOS_FOLDER_ID     # Videos folder ID — also used by the Next.js app to set up the videos Drive webhook (see below)
 GOOGLE_VIDEOS_SHEET_ID            # Videos spreadsheet ID
-CRON_SECRET                       # Auth token for cron/sync endpoints
+CRON_SECRET                       # Bearer token for the cron and sync routes
+WEBHOOK_SETUP_SECRET              # Bearer token for /api/webhooks/{setup,status,cleanup}
+REVALIDATE_SECRET                 # Bearer token for /api/revalidate
 RESEND_API_KEY                    # Resend API key for emails
 RESEND_FROM_EMAIL                 # Sender email address
 CONTACT_EMAIL                     # Recipient for contact form
@@ -285,6 +295,7 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 - `src/lib/event-links.ts` - Show start times in America/Denver, Google Calendar / .ics / directions links
 - `src/lib/next-show.ts` - Countdown logic behind the home page's next-show badge (`src/components/NextShowCountdown.tsx`)
 - `src/components/ui/Reveal.tsx` - Scroll-in reveal; only hides content that starts below the fold, after hydration, and skips reduced motion
+- `src/lib/route-access.ts` - `denyUnlessAuthorized()`: the bearer-secret check for the sync, cron, webhook admin and revalidate routes
 - `src/lib/report-error.ts` - `reportError()`: sends a caught error to Sentry with an `area` tag
 - `src/lib/github-actions.ts` - Triggers the YouTube sync GitHub Actions workflow via `workflow_dispatch`
 - `src/instrumentation.ts` / `src/instrumentation-client.ts` / `sentry.server.config.ts` / `sentry.edge.config.ts` - Sentry error monitoring init for server, edge, and browser runtimes

@@ -1,18 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET } from './route';
-import { getWebhookActivity } from '@/lib/db';
+import { pushReceiver } from '@/lib/push-receiver';
 import { webhookChannels, type ChannelStatus } from '@/lib/webhook-channels';
 
-vi.mock('@/lib/db', () => ({
-  getWebhookActivity: vi.fn(),
+vi.mock('@/lib/push-receiver', () => ({
+  pushReceiver: { activity: vi.fn() },
 }));
 vi.mock('@/lib/webhook-channels', () => ({
   webhookChannels: { status: vi.fn() },
 }));
 
 const mockedStatus = vi.mocked(webhookChannels.status);
-const mockedGetActivity = vi.mocked(getWebhookActivity);
+const mockedGetActivity = vi.mocked(pushReceiver.activity);
 
 function makeRequest(headers: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/webhooks/status', { headers });

@@ -158,6 +158,7 @@ src/
     ├── content-sync/      # Show, photo, and video sync + change-detecting upserts
     ├── db.ts              # Neon connection, types, and page queries
     ├── webhook-channels/  # Webhook channel renewal, recovery, verification
+    ├── push-receiver/     # Checks Google's push notifications and starts the work
     ├── image-optimizer.ts # Sharp + HEIC → WebP
     └── google-*.ts        # Google API clients
 scripts/                   # YouTube uploader, Neon HTTP bridge, image tools

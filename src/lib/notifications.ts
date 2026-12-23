@@ -8,7 +8,7 @@ if (process.env.NODE_ENV === 'production' && !process.env.ALERT_EMAIL) {
 }
 
 export interface WebhookAlert {
-  type: 'renewal_failed' | 'duplicate_detected' | 'expired_found' | 'renewal_success' | 'removals_held';
+  type: 'renewal_failed' | 'duplicate_detected' | 'expired_found' | 'renewal_success' | 'removals_held' | 'push_failed';
   message: string;
   details?: unknown;
 }

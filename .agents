@@ -65,8 +65,9 @@ Cron jobs are defined in `vercel.json`.
 - `/api/sync-calendar` - Sync events from Google Calendar (GET/POST)
 - `/api/sync-photos` - Sync photos from Google Drive (GET/POST)
 - `/api/sync-videos` - Sync videos from Google Sheets (GET/POST)
-- `/api/webhook-calendar` - Receive Google Calendar webhooks (POST)
-- `/api/webhook-drive` - Receive Google Drive webhooks (POST)
+- `/api/webhook-calendar` - Receive push notifications for the show calendar (POST)
+- `/api/webhook-drive` - Receive push notifications for the photos folder (POST)
+- `/api/webhook-drive-videos` - Receive push notifications for the videos folder (POST)
 - `/api/webhooks/setup` - Initialize all webhooks (POST)
 - `/api/revalidate` - Trigger cache revalidation (POST)
 

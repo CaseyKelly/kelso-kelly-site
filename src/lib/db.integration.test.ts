@@ -1,13 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import {
-  sql,
-  getUpcomingEvents,
-  getPastEvents,
-  recordWebhookActivity,
-  getWebhookActivity,
-  incrementContactRateLimit,
-  getEventById,
-} from './db';
+import { sql, getUpcomingEvents, getPastEvents, incrementContactRateLimit, getEventById } from './db';
 import { upsertShow } from './content-sync/store';
 import { toDateKey } from './event-links';
 
@@ -57,42 +49,6 @@ describe('date-boundary event queries', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-describe('recordWebhookActivity', () => {
-  it('creates a row on first delivery and only stamps the matching kind', async () => {
-    await recordWebhookActivity('webhook-calendar', 'handshake');
-
-    const [row] = await getWebhookActivity();
-    expect(row.endpoint).toBe('webhook-calendar');
-    expect(row.last_handshake_at).not.toBeNull();
-    expect(row.last_notification_at).toBeNull();
-    expect(row.last_rejected_at).toBeNull();
-    expect(row.notification_count).toBe(0);
-    expect(row.rejected_count).toBe(0);
-  });
-
-  it('counts notifications and rejections and keeps earlier timestamps', async () => {
-    await recordWebhookActivity('webhook-drive', 'handshake');
-    await recordWebhookActivity('webhook-drive', 'notification');
-    await recordWebhookActivity('webhook-drive', 'notification');
-    await recordWebhookActivity('webhook-drive', 'rejected');
-
-    const [row] = await getWebhookActivity();
-    expect(row.last_handshake_at).not.toBeNull();
-    expect(row.last_notification_at).not.toBeNull();
-    expect(row.last_rejected_at).not.toBeNull();
-    expect(row.notification_count).toBe(2);
-    expect(row.rejected_count).toBe(1);
-  });
-
-  it('keeps one row per endpoint', async () => {
-    await recordWebhookActivity('webhook-drive', 'notification');
-    await recordWebhookActivity('webhook-drive-videos', 'notification');
-
-    const rows = await getWebhookActivity();
-    expect(rows.map((r) => r.endpoint)).toEqual(['webhook-drive', 'webhook-drive-videos']);
   });
 });
 

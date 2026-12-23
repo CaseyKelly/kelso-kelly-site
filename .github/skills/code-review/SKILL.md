@@ -70,8 +70,8 @@ AGENTS.md). Check that:
   error path (`{ success: false, message }` with a non-200 status), not a
   thrown error left unhandled.
 - Push receiver routes (`webhook-*`) only call `pushReceiver.receive()`.
-  Checks, activity, failure alerts and the answer to Google belong in
-  `src/lib/push-receiver/`.
+  Checks, activity and the answer to Google belong in
+  `src/lib/push-receiver/`. Content sync emails about its own failures.
 - `webhook-drive-videos` intentionally only triggers a GitHub Actions
   `workflow_dispatch` and does not perform the video upload itself (YouTube
   uploads must run in GitHub Actions, not a Vercel function, due to

@@ -51,7 +51,7 @@ function cronRequest(headers: Record<string, string> = { authorization: 'Bearer 
 
 beforeEach(() => {
   mockedReconcile.mockReset();
-  mockedAlert.mockReset().mockResolvedValue(undefined);
+  mockedAlert.mockReset().mockResolvedValue(true);
   mockedReportError.mockReset();
   checkIns.length = 0;
   process.env.CRON_SECRET = 'super-secret';

@@ -5,10 +5,10 @@ export type ContentType = 'shows' | 'photos' | 'videos';
 /** What a Source lists. `key` identifies the item in both the Source and our copy. */
 export interface SourceItem {
   key: string;
+  title: string;
 }
 
 export interface ShowItem extends SourceItem {
-  title: string;
   /** YYYY-MM-DD */
   date: string;
   /** e.g. "7:00 PM" */
@@ -22,13 +22,11 @@ export interface ShowItem extends SourceItem {
 export interface PhotoItem extends SourceItem {
   filename: string;
   mimeType: string;
-  title: string;
   orderIndex: number;
 }
 
 /** Keyed by YouTube URL */
 export interface VideoItem extends SourceItem {
-  title: string;
   thumbnailUrl?: string;
   description?: string;
   category?: NonNullable<DbVideo['category']>;

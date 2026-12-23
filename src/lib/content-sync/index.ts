@@ -18,7 +18,8 @@ export type * from './types';
 export interface ContentSync {
   /**
    * Bring our copy of one content type into line with its Source. Never rejects:
-   * failures are reported to Sentry, logged to sync_log and returned.
+   * failures are reported to Sentry, logged to sync_log and returned, and
+   * emailed when runs of that type start failing.
    *
    * Only cron runs are throttled. An item that fails doesn't stop the rest, but
    * does fail the run. Removals that look like a misread Source are held until a

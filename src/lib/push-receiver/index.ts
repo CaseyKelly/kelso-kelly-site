@@ -1,4 +1,4 @@
-import { contentSync, type ContentSync, type ContentType } from '@/lib/content-sync';
+import { contentSync, type ContentSync } from '@/lib/content-sync';
 import { triggerYoutubeSyncWorkflow } from '@/lib/github-actions';
 import { sendWebhookAlert, type WebhookAlert } from '@/lib/notifications';
 import { reportError } from '@/lib/report-error';
@@ -31,22 +31,14 @@ interface Deps {
   contentSync?: ContentSync;
   startYoutubeUpload?: () => Promise<void>;
   /** Must not reject */
-  sendAlert?: (alert: WebhookAlert) => Promise<void>;
-}
-
-/** Why the work a push notification started didn't succeed */
-interface WorkFailure {
-  error: string;
-  details?: unknown;
+  sendAlert?: (alert: WebhookAlert) => Promise<unknown>;
 }
 
 /** What a push notification for one Watch target sets off */
 interface TargetWork {
   endpoint: WebhookEndpoint;
-  /** As the failure email puts it: "... but <description> failed" */
-  description: string;
-  /** Returns a failure it has already reported to Sentry, or throws one it hasn't */
-  start(): Promise<WorkFailure | null>;
+  /** Does the work and reports any failure itself. Never rejects. */
+  start(): Promise<unknown>;
 }
 
 export function createPushReceiver(deps: Deps = {}): PushReceiver {
@@ -55,22 +47,24 @@ export function createPushReceiver(deps: Deps = {}): PushReceiver {
   const startYoutubeUpload = deps.startYoutubeUpload ?? triggerYoutubeSyncWorkflow;
   const sendAlert = deps.sendAlert ?? sendWebhookAlert;
 
-  async function runSync(type: ContentType): Promise<WorkFailure | null> {
-    const result = await sync.run(type, { trigger: 'webhook' });
-    return result.success ? null : { error: result.message, details: result.details };
+  async function startUpload(): Promise<void> {
+    try {
+      await startYoutubeUpload();
+    } catch (error) {
+      console.error('Could not start the YouTube upload:', error);
+      reportError(error, { area: 'webhook-drive-videos' });
+      await sendAlert({
+        type: 'push_failed',
+        message: 'The videos folder changed, but the YouTube upload could not be started. It also runs every 6 hours.',
+        details: { error: String(error) },
+      });
+    }
   }
 
   const targetWork: Record<TargetName, TargetWork> = {
-    calendar: { endpoint: 'webhook-calendar', description: 'syncing shows', start: () => runSync('shows') },
-    photos: { endpoint: 'webhook-drive', description: 'syncing photos', start: () => runSync('photos') },
-    videos: {
-      endpoint: 'webhook-drive-videos',
-      description: 'starting the YouTube upload',
-      async start() {
-        await startYoutubeUpload();
-        return null;
-      },
-    },
+    calendar: { endpoint: 'webhook-calendar', start: () => sync.run('shows', { trigger: 'webhook' }) },
+    photos: { endpoint: 'webhook-drive', start: () => sync.run('photos', { trigger: 'webhook' }) },
+    videos: { endpoint: 'webhook-drive-videos', start: startUpload },
   };
 
   async function identify(headers: Headers, target: TargetName): Promise<WebhookActivityKind> {
@@ -83,28 +77,9 @@ export function createPushReceiver(deps: Deps = {}): PushReceiver {
     return (await channels.verify(headers, target)) ? 'notification' : 'rejected';
   }
 
-  async function startWork({ endpoint, description, start }: TargetWork): Promise<void> {
-    let failure: WorkFailure | null;
-    try {
-      failure = await start();
-    } catch (error) {
-      reportError(error, { area: endpoint });
-      failure = { error: String(error) };
-    }
-    if (!failure) return;
-
-    console.error(`${endpoint}: ${description} failed:`, failure.error);
-    await sendAlert({
-      type: 'push_failed',
-      message: `Google reported a change, but ${description} failed`,
-      details: failure,
-    });
-  }
-
   return {
     async receive(request, target) {
-      const work = targetWork[target];
-      const { endpoint } = work;
+      const { endpoint, start } = targetWork[target];
       const message = {
         resourceState: request.headers.get('x-goog-resource-state'),
         channelId: request.headers.get('x-goog-channel-id'),
@@ -127,7 +102,7 @@ export function createPushReceiver(deps: Deps = {}): PushReceiver {
       }
 
       console.log(`${endpoint} received a ${kind}`, message);
-      if (kind === 'notification') await startWork(work);
+      if (kind === 'notification') await start();
       return Response.json({ received: true });
     },
 

@@ -183,14 +183,14 @@ describe.each(TARGETS)('receive for $target', ({ target, endpoint, work }) => {
 
 describe('when the work fails', () => {
   it.each(['calendar', 'photos'] as const)(
-    'emails about a failed %s run and answers 200, leaving Sentry to content sync',
+    'answers 200 after a failed %s run and leaves reporting it to content sync',
     async (target) => {
       runSync = async () => ({ ...synced, success: false, outcome: 'failed', message: 'Google is down' });
       const response = await receiver().receive(message(target), target);
 
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ received: true });
-      expect(alerts).toMatchObject([{ type: 'push_failed', details: { error: 'Google is down' } }]);
+      expect(alerts).toEqual([]);
       expect(reportError).not.toHaveBeenCalled();
     }
   );
@@ -243,7 +243,7 @@ describe('routes', () => {
     vi.mocked(triggerYoutubeSyncWorkflow).mockRejectedValue(new Error('GitHub is down'));
   });
 
-  it.each(TARGETS)('/api/$endpoint starts the work for $target and emails when it fails', async (row) => {
+  it.each(TARGETS)('/api/$endpoint starts the work for $target', async (row) => {
     const { target, endpoint, work } = row;
     expect(targets.find((t) => t.name === target)?.endpoint).toBe(`https://example.test/api/${endpoint}`);
 
@@ -253,11 +253,11 @@ describe('routes', () => {
     if (work === 'youtube') {
       expect(triggerYoutubeSyncWorkflow).toHaveBeenCalledOnce();
       expect(contentSync.run).not.toHaveBeenCalled();
+      expect(sendWebhookAlert).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'push_failed' }));
     } else {
       expect(contentSync.run).toHaveBeenCalledExactlyOnceWith(work, { trigger: 'webhook' });
       expect(triggerYoutubeSyncWorkflow).not.toHaveBeenCalled();
     }
-    expect(sendWebhookAlert).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'push_failed' }));
     expect(await receiver().activity()).toMatchObject([{ endpoint, notification_count: 1 }]);
   });
 });

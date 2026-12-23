@@ -30,18 +30,23 @@ describe('NextShowCountdown', () => {
     expect(link).toHaveAttribute('href', '/schedule#show-1');
     expect(link).toHaveTextContent('Live at The Whiskey Barrel');
     expect(link).toHaveTextContent('Sat, Dec 5 · 7:00 PM · The Whiskey Barrel');
-    expect(link).toHaveTextContent('Next show in 3d 02h 01m 05s');
+    expect(link).toHaveTextContent('Next show in 3d 02h 01m Live at');
 
     act(() => {
-      vi.advanceTimersByTime(2000);
+      vi.advanceTimersByTime(6000);
     });
-    expect(link).toHaveTextContent('Next show in 3d 02h 01m 03s');
+    expect(link).toHaveTextContent('Next show in 3d 02h 00m Live at');
   });
 
   it('says "Tonight" on the day and "On stage now" during the show', () => {
     vi.useFakeTimers({ now: new Date('2026-12-05T23:00:00Z') }); // 4 PM MST
     render(<NextShowCountdown shows={[show(1, '2026-12-05')]} />);
     expect(screen.getByRole('link')).toHaveTextContent('Tonight · starts in 3h 00m 00s');
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByRole('link')).toHaveTextContent('Tonight · starts in 2h 59m 59s');
 
     act(() => {
       vi.advanceTimersByTime(4 * 60 * 60 * 1000);

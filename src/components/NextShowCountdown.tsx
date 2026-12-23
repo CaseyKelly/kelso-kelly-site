@@ -46,7 +46,8 @@ function Ticker({ state }: { state: CountdownState }): React.JSX.Element {
     [state.minutes, 'm'],
     [state.seconds, 's'],
   ];
-  const visible = state.days > 0 ? units : units.slice(1);
+  // Seconds only matter once the show is less than a day away.
+  const visible = state.days > 0 ? units.slice(0, 3) : units.slice(1);
   return (
     <span className="font-mono tabular-nums">
       {visible.map(([value, unit], i) => (
@@ -93,10 +94,9 @@ export function NextShowCountdown({ shows }: { shows: CountdownShow[] }): React.
           <span className="block min-h-7 whitespace-nowrap text-xl font-semibold text-white">
             {showClock && <Ticker state={state} />}
           </span>
-        )}
-        <span className="mt-0.5 block truncate text-sm text-zinc-300">
-          <span className="text-white">{show.title}</span>
-          <span className="text-zinc-500"> · </span>
+        )}{' '}
+        <span className="mt-0.5 block truncate text-sm text-white">{show.title}</span>{' '}
+        <span className="block truncate text-sm text-zinc-300">
           {show.dateLabel}
           {show.timeLabel && ` · ${show.timeLabel}`}
           {show.venue && show.venue !== show.title && (

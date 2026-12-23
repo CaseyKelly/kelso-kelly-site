@@ -25,9 +25,8 @@ test.describe('Home page', () => {
     const countdown = page.getByRole('link', { name: /Next show in .*Live at The Whiskey Barrel/ });
     await expect(countdown).toBeVisible();
     await expect(countdown).toHaveAttribute('href', /^\/schedule#show-\d+$/);
-    // The seconds tick
-    const before = await countdown.textContent();
-    await expect.poll(() => countdown.textContent(), { timeout: 3000 }).not.toBe(before);
+    // The clock fills in after hydration, without seconds while the show is days away
+    await expect(countdown).toContainText(/Next show in \d+d \d{2}h \d{2}m Live at/);
 
     await page.getByText('Add to calendar').first().click();
     await expect(page.getByRole('link', { name: 'Google Calendar' }).first()).toHaveAttribute(

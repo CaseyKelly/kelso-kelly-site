@@ -26,6 +26,12 @@ describe('Header', () => {
     expect(activeLink).toBeDefined();
   });
 
+  it('highlights Home when the server reports the home page as /index', () => {
+    mockUsePathname.mockReturnValue('/index');
+    render(<Header />);
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveClass('text-amber-400');
+  });
+
   it('opens the mobile menu when the toggle button is clicked, and closes it again', async () => {
     mockUsePathname.mockReturnValue('/');
     render(<Header />);
@@ -33,9 +39,11 @@ describe('Header', () => {
     // Mobile menu content is not in the document until opened
     expect(screen.getAllByText('Home')).toHaveLength(1);
 
-    const toggle = screen.getByRole('button');
+    const toggle = screen.getByRole('button', { name: 'Menu' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(toggle);
     expect(screen.getAllByText('Home')).toHaveLength(2);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
     await userEvent.click(toggle);
     expect(screen.getAllByText('Home')).toHaveLength(1);

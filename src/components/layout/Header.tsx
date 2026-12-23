@@ -17,7 +17,9 @@ const navigation = [
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const pathname = usePathname();
+  // When Vercel regenerates the cached home page, the server sees its path as "/index".
+  const rawPathname = usePathname();
+  const pathname = rawPathname === '/index' ? '/' : rawPathname;
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-[rgba(10,7,4,0.92)] backdrop-blur-md border-b border-[rgba(245,158,11,0.12)]">
@@ -52,6 +54,9 @@ export function Header() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="Menu"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-menu"
               className="p-2 text-zinc-400 hover:text-white transition-colors"
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -60,7 +65,7 @@ export function Header() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="md:hidden py-4 border-t border-[rgba(245,158,11,0.12)]">
+          <div id="mobile-menu" className="md:hidden py-4 border-t border-[rgba(245,158,11,0.12)]">
             <div className="flex flex-col gap-1">
               {navigation.map((item) => (
                 <Link

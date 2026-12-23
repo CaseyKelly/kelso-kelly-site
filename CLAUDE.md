@@ -41,7 +41,7 @@ npm run test:e2e         # Playwright E2E against a production build
 ```
 
 - **Unit tests** (`*.test.ts(x)`) live next to their source. They run in the Node environment by default; component tests opt into jsdom with a `// @vitest-environment jsdom` docblock. Run one file with `npm test -- path/to/file.test.ts`.
-- **Integration tests** (`*.integration.test.ts`, `vitest.integration.config.ts`) run the real SQL (`src/lib/db.ts` and the modules' `store.ts` files) against Postgres. They need `TEST_DATABASE_URL` (defaults to `postgresql://postgres:postgres@localhost:5432/postgres`, e.g. `docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`). Global setup applies `db/migrations/`, truncates the app tables, and starts `scripts/neon-http-bridge.js`, which speaks Neon's `/sql` HTTP protocol over `pg` so the Neon driver works against plain Postgres. Files run serially because they share one schema.
+- **Integration tests** (`*.integration.test.ts`, `vitest.integration.config.ts`) run the real SQL (`src/lib/db.ts`, the modules' `store.ts` files, `scripts/migrate.js` and the YouTube upload script) against Postgres. They need `TEST_DATABASE_URL` (defaults to `postgresql://postgres:postgres@localhost:5432/postgres`, e.g. `docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`). Global setup applies `db/migrations/`, truncates the app tables, and starts `scripts/neon-http-bridge.js`, which speaks Neon's `/sql` HTTP protocol over `pg` so the Neon driver works against plain Postgres. Files run serially because they share one schema.
 - **E2E tests** (`e2e/*.spec.ts`) need the same Postgres. Playwright's `webServer` runs `scripts/e2e-server.js`, which seeds the DB from `db/migrations/` + `db/test-seed.sql`, starts the bridge, then runs `next build` and `next start` on port 3000 (so a run takes a few minutes). In a sandbox with a preinstalled Chromium, set `PW_CHROMIUM_PATH` to its executable instead of running `npx playwright install`.
 
 ### Before you push
@@ -125,7 +125,7 @@ This pattern:
 
 **Shows**: `src/lib/shows/` reads the `events` table for the pages, not `db.ts`. Its `Show` has every date and time already worked out in Mountain Time, so pages never parse `date` or `time` themselves. A timed show with no usable end time (`events.ends_at`) shows only its start, and the countdown and calendar links assume it lasts three hours. `getUpcomingShows()` and `getPastShows()` split on the Mountain Time date and sort by start time. Client code imports `@/lib/shows/countdown`, because the index loads the database driver.
 
-**Videos**: `src/lib/videos/` reads the `videos` table for the pages, not `db.ts`, and gives each `Video` its YouTube ID. `youtubeVideoId()` is the only code that reads a YouTube link. The sheet's first video is the Featured video. `sheet-layout.ts` says where the sheet's columns are, for both the sync and the upload script. The script runs in plain Node, so that file can't import anything. The sheet's Category and Order columns aren't used, and neither are `videos.category` and `videos.thumbnail_url`.
+**Videos**: `src/lib/videos/` reads the `videos` table for the pages, not `db.ts`, and gives each `Video` its YouTube ID. `youtubeVideoId()` is the only code that reads a YouTube link. The sheet's first video is the Featured video. `sheet-layout.ts` says where the sheet's columns are, for both the sync and the upload script. The script runs in plain Node and also loads `youtube.ts`, so neither file can import anything. The sheet's Category and Order columns aren't used, and neither are `videos.category` and `videos.thumbnail_url`.
 
 **Type safety**: Database results are typed using interfaces like `DbEvent`, `DbPhoto`, `DbVideo` defined in `src/lib/db.ts`.
 
@@ -219,7 +219,7 @@ GOOGLE_DRIVE_VIDEOS_FOLDER_ID      # Same value as the Vercel env var — Drive 
 YOUTUBE_CLIENT_ID                 # OAuth client (Desktop app type) for YouTube uploads
 YOUTUBE_CLIENT_SECRET             # OAuth client secret
 YOUTUBE_REFRESH_TOKEN             # One-time-obtained refresh token, see scripts/get-youtube-refresh-token.js
-CRON_SECRET                       # Same value as the Vercel env var; after an upload the script calls /api/sync-videos so the video shows on the site immediately (without it, the site picks it up on the next 4-hourly sync)
+CRON_SECRET                       # Same value as the Vercel env var; after adding a video to the sheet the script calls /api/sync-videos so it shows on the site immediately (without it, the site picks it up on the next 4-hourly sync)
 ```
 
 The YouTube Data API doesn't accept service-account auth for uploads, so this pipeline runs as a scheduled GitHub Actions workflow (`.github/workflows/sync-drive-videos-to-youtube.yml`), not a Vercel function — uploads can be slow/large enough to risk a function timeout.
@@ -230,7 +230,7 @@ Required as a Vercel env var (in addition to the above) so the videos Drive webh
 GITHUB_ACTIONS_TOKEN                # Fine-grained GitHub PAT, Actions:read+write on this repo only
 ```
 
-`/api/webhook-drive-videos` receives the Drive push notification and calls GitHub's `workflow_dispatch` API — it does not perform the upload itself. The workflow runs one at a time (its `concurrency` group): a video is recorded in `youtube_uploads` only after it uploads, so overlapping runs would upload it twice. GitHub keeps only the newest waiting run and shows the ones it replaced as cancelled.
+`/api/webhook-drive-videos` receives the Drive push notification and calls GitHub's `workflow_dispatch` API — it does not perform the upload itself. The workflow runs one at a time (its `concurrency` group): a video is recorded in `youtube_uploads` only after it uploads, so overlapping runs would upload it twice. The script records an upload before it adds the video's sheet row, and sets `youtube_uploads.in_sheet` once the row is there. If adding the row fails, the next run adds it without uploading again. GitHub keeps only the newest waiting run and shows the ones it replaced as cancelled.
 
 ### Webhook channels
 
@@ -337,7 +337,7 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 - `src/app/global-error.tsx` - Catches React rendering errors in the root layout and reports them to Sentry
 - `db/migrations/` - PostgreSQL database schema, as migrations
 - `scripts/migrate.js` - Applies new migrations, run by the Vercel production build
-- `scripts/sync-drive-videos-to-youtube.js` - Uploads new Drive videos to YouTube, appends to the Videos sheet (run via GitHub Actions, not Vercel)
+- `scripts/sync-drive-videos-to-youtube.js` - Uploads new Drive videos to YouTube, adds them to the Videos sheet below the Featured video (run via GitHub Actions, not Vercel)
 - `scripts/get-youtube-refresh-token.js` - One-time local script to obtain the YouTube OAuth refresh token
 
 ## Agent skills

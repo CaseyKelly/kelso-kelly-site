@@ -6,8 +6,6 @@
 
 export const VIDEOS_TAB = 'Videos';
 
-export const HEADINGS_RANGE = `${VIDEOS_TAB}!A1:D1`;
-
 /** The headings and every video */
 export const ALL_ROWS_RANGE = `${VIDEOS_TAB}!A:D`;
 
@@ -19,9 +17,6 @@ const HEADINGS: [column: number, heading: string][] = [
   [COLUMN.link, 'YouTube URL'],
   [COLUMN.description, 'Description'],
 ];
-
-/** The title and link cells of a row, counting from 1 as the sheet does */
-export const titleAndLinkRange = (row: number): string => `${VIDEOS_TAB}!A${row}:B${row}`;
 
 /** Throws if a column we use isn't where we expect it, so nothing is read from or written to the wrong one */
 export function checkHeadings(headings: string[] = []): void {

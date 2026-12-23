@@ -1,6 +1,10 @@
 const HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be']);
 
-/** The video ID in any YouTube link to a single video, or null if there isn't one */
+/**
+ * The video ID in any YouTube link to a single video, or null if there isn't one.
+ * The YouTube upload script loads this file straight into Node, so it can't
+ * import anything.
+ */
 export function youtubeVideoId(link: string): string | null {
   const trimmed = link.trim();
   const url = URL.parse(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);

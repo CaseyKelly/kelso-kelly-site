@@ -16,6 +16,17 @@ test.describe('Schedule page', () => {
     await expect(page.getByText('New Year Show')).toBeVisible();
   });
 
+  test('reveals older past shows on request', async ({ page }) => {
+    await page.goto('/schedule');
+    await expect(page.getByRole('heading', { name: 'Older Show 4' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Older Show 5' })).toHaveCount(0);
+
+    const showMore = page.getByRole('button', { name: 'Show more past shows' });
+    await showMore.click();
+    await expect(page.getByRole('heading', { name: 'Older Show 6' })).toBeVisible();
+    await expect(showMore).toHaveCount(0);
+  });
+
   test('shows a ticket link for an upcoming event that has one', async ({ page }) => {
     await page.goto('/schedule');
     await expect(page.getByRole('link', { name: /Get Tickets/i }).first()).toBeVisible();

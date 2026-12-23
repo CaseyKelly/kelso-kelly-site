@@ -37,10 +37,10 @@ describe('date-boundary event queries', () => {
     expect(upcoming.map((e) => e.google_event_id)).toEqual(['future-1']);
   });
 
-  it('getPastEvents only returns events before today, most recent first, respecting the limit', async () => {
+  it('getPastEvents only returns events before today, most recent first', async () => {
     await upsertShow({ key: 'past-2', title: 'Older Show', date: '2019-01-01', time: '7:00 PM' });
-    const past = await getPastEvents(1);
-    expect(past.map((e) => e.google_event_id)).toEqual(['past-1']);
+    const past = await getPastEvents();
+    expect(past.map((e) => e.google_event_id)).toEqual(['past-1', 'past-2']);
   });
 
   it('keeps a show upcoming until midnight Mountain Time, after the UTC date has rolled over', async () => {

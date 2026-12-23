@@ -1,4 +1,5 @@
 {
+  "buildCommand": "node scripts/migrate.js && npm run build",
   "crons": [
     {
       "path": "/api/cron/reconcile-webhooks",

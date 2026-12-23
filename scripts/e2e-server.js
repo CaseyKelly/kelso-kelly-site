@@ -23,6 +23,7 @@ const { spawn } = require('child_process');
 const { Pool } = require('pg');
 const { createNeonHttpBridge } = require('./neon-http-bridge.js');
 const { NEON_BRIDGE_PORT } = require('./neon-bridge-port.js');
+const { migrate } = require('./migrate.js');
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/postgres';
 const APP_TABLES = [
@@ -64,9 +65,8 @@ function run(command, args) {
 async function seedDatabase() {
   const pool = new Pool({ connectionString: TEST_DATABASE_URL });
   try {
-    const schema = readFileSync(resolve(__dirname, '../db/schema.sql'), 'utf8');
     const seed = readFileSync(resolve(__dirname, '../db/test-seed.sql'), 'utf8');
-    await pool.query(schema);
+    await migrate(TEST_DATABASE_URL);
     await pool.query(`TRUNCATE ${APP_TABLES.join(', ')} RESTART IDENTITY CASCADE`);
     await pool.query(seed);
   } finally {
@@ -80,7 +80,7 @@ async function main() {
   } catch (err) {
     throw new Error(
       `Failed to prepare E2E test database at ${TEST_DATABASE_URL}. Is Postgres running? ` +
-        `(docker run --rm -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -p 5432:5432 postgres:16)\n${err}`
+        `(docker run --rm -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -p 5432:5432 postgres:17)\n${err}`
     );
   }
 

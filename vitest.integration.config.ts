@@ -7,7 +7,7 @@ import path from 'path';
 // require a database. Run explicitly with `npm run test:integration` against
 // a disposable Postgres (see .github/workflows/ci.yml's db-integration-tests
 // job for the CI setup, or start one locally with `docker run -e
-// POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16`).
+// POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`).
 export default defineConfig({
   resolve: {
     alias: {

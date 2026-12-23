@@ -17,8 +17,22 @@ that:
 - Has a page or component fetch data directly from a Google API instead of
   from the database — that breaks the "database is the source of truth"
   boundary.
-- Adds a new synced field/table without also adding it to `db/schema.sql`
-  and to the corresponding `Db*` interface in `src/lib/db.ts`.
+- Adds a new synced field/table without also adding a migration in
+  `db/migrations/` and updating the corresponding `Db*` interface in `src/lib/db.ts`.
+
+## Migrations run on the live database when the PR merges
+
+`scripts/migrate.js` applies new files in `db/migrations/` during the
+production build, while the previous version of the site is still serving.
+Flag a migration that:
+
+- Drops, renames or changes the type of something the code on `main` still
+  uses, or adds a `NOT NULL` column without a default. That has to wait for a
+  later PR.
+- Edits, renames or deletes a file that is already on `main`. Databases that
+  have had it won't run it again.
+- Contains `BEGIN`, `COMMIT` or `CREATE INDEX CONCURRENTLY`. All pending files
+  run in one transaction.
 
 ## The upsert change-detection pattern must be preserved
 

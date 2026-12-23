@@ -19,7 +19,7 @@ export interface Channel {
   kind: ChannelKind;
   /** Google's ID for the watched resource, echoed back in every notification */
   resourceId: string;
-  /** Which target this channel serves; null for rows created before migration 003 */
+  /** Which target this channel serves; null for rows created before `resource_key` was added */
   resourceKey: string | null;
   endpoint: string | null;
   /** Unix ms */
@@ -42,7 +42,7 @@ export type RetireReason =
   | 'duplicate'
   /** Serves a target that is no longer configured */
   | 'orphan'
-  /** Row from before migration 003, so its target is unknown */
+  /** Row from before `resource_key` was added, so its target is unknown */
   | 'missing-key'
   /** Delivers to an endpoint the target no longer uses (e.g. SITE_URL changed) */
   | 'stale-endpoint';

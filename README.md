@@ -161,8 +161,8 @@ src/
     ├── push-receiver/     # Checks Google's push notifications and starts the work
     ├── image-optimizer.ts # Sharp + HEIC → WebP
     └── google-*.ts        # Google API clients
-scripts/                   # YouTube uploader, Neon HTTP bridge, image tools
-db/                        # Schema, migrations, test seed
+scripts/                   # Migration runner, YouTube uploader, Neon HTTP bridge, image tools
+db/                        # Schema migrations, test seed
 e2e/                       # Playwright specs
 ```
 

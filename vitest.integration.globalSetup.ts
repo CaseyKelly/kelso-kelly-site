@@ -7,7 +7,7 @@ const { NEON_BRIDGE_PORT } = require('./scripts/neon-bridge-port.js');
 const { migrate } = require('./scripts/migrate.js');
 
 // Real Postgres to run the integration suite against. Defaults to the
-// standard `postgres:16` service-container credentials used in CI (see
+// standard `postgres:17` service-container credentials used in CI (see
 // .github/workflows/ci.yml) and in the local docker command documented in
 // package.json's test:integration script / CLAUDE.md.
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/postgres';
@@ -33,7 +33,7 @@ export default async function setup() {
     await pool.end();
     throw new Error(
       `Failed to prepare test database at ${TEST_DATABASE_URL}. Is Postgres running? ` +
-        `(docker run --rm -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -p 5432:5432 postgres:16)\n${err}`
+        `(docker run --rm -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -p 5432:5432 postgres:17)\n${err}`
     );
   }
 

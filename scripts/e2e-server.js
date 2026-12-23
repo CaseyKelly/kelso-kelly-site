@@ -80,7 +80,7 @@ async function main() {
   } catch (err) {
     throw new Error(
       `Failed to prepare E2E test database at ${TEST_DATABASE_URL}. Is Postgres running? ` +
-        `(docker run --rm -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -p 5432:5432 postgres:16)\n${err}`
+        `(docker run --rm -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -p 5432:5432 postgres:17)\n${err}`
     );
   }
 

@@ -58,6 +58,12 @@
       "groupName": "github actions"
     },
     {
+      "description": "CI tests migrations on the live database's Postgres version - raise it by hand when Neon is upgraded",
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
       "description": "Major updates always need a manual merge",
       "matchUpdateTypes": ["major"],
       "automerge": false

@@ -125,7 +125,7 @@ This pattern:
 
 **Shows**: `src/lib/shows/` reads the `events` table for the pages, not `db.ts`. Its `Show` has every date and time already worked out in Mountain Time, so pages never parse `date` or `time` themselves. A timed show with no usable end time (`events.ends_at`) shows only its start, and the countdown and calendar links assume it lasts three hours. `getUpcomingShows()` and `getPastShows()` split on the Mountain Time date and sort by start time. Client code imports `@/lib/shows/countdown`, because the index loads the database driver.
 
-**Videos**: `src/lib/videos/` reads the `videos` table for the pages, not `db.ts`, and gives each `Video` its YouTube ID. `youtubeVideoId()` is the only code that reads a YouTube link. The sheet's first video is the Featured video. `sheet-layout.ts` says where the sheet's columns are, for both the sync and the upload script. The script runs in plain Node and also loads `youtube.ts`, so neither file can import anything. The sheet's Category and Order columns aren't used, and neither are `videos.category` and `videos.thumbnail_url`.
+**Videos**: `src/lib/videos/` reads the `videos` table for the pages, not `db.ts`, and gives each `Video` its YouTube ID. `youtubeVideoId()` is the only code that reads a YouTube link. The sheet's first video is the Featured video. `sheet-layout.ts` says where the sheet's columns are, for both the sync and the upload script. The script runs in plain Node and also loads `youtube.ts`, so neither file can import anything. The sheet's Category and Order columns aren't used.
 
 **Type safety**: Database results are typed using interfaces like `DbEvent`, `DbPhoto`, `DbVideo` defined in `src/lib/db.ts`.
 

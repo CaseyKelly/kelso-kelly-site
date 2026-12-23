@@ -24,7 +24,7 @@ INSERT INTO photos (google_drive_id, title, category, alt_text, optimized_url, w
   ('e2e-photo-2', 'Backstage', 'backstage', 'Backstage before a show', 'https://placehold.co/800x600/png', 800, 600, 1)
 ON CONFLICT (google_drive_id) DO NOTHING;
 
-INSERT INTO videos (title, youtube_url, thumbnail_url, description, category, order_index) VALUES
-  ('Live at The Aggie', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg', 'A full live set.', 'live', 0),
-  ('Unlisted Song Cover', 'https://youtu.be/dQw4w9WgXcQ', NULL, NULL, 'music-video', 1)
+INSERT INTO videos (title, youtube_url, description, order_index) VALUES
+  ('Live at The Aggie', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'A full live set.', 0),
+  ('Unlisted Song Cover', 'https://youtu.be/dQw4w9WgXcQ', NULL, 1)
 ON CONFLICT (youtube_url) DO NOTHING;

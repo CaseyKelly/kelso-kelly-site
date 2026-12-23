@@ -20,6 +20,7 @@ const show = (n: number, overrides: Partial<ShowItem> = {}): ShowItem => ({
   key: `show-${n}`,
   title: `Show ${n}`,
   start: { date: '2026-08-15', time: '7:00 PM' },
+  endsAt: null,
   ...overrides,
 });
 const photo = (n: number, overrides: Partial<PhotoItem> = {}): PhotoItem => ({

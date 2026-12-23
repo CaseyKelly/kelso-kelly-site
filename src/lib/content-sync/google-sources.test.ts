@@ -17,13 +17,18 @@ afterEach(() => {
 
 describe('googleSources', () => {
   it('keys shows by calendar event ID', async () => {
-    const details = { title: 'Show', start: { date: '2026-08-15', time: '7:00 PM' }, ticketUrl: 'https://example.com' };
+    const details = {
+      title: 'Show',
+      start: { date: '2026-08-15', time: '7:00 PM' },
+      endsAt: null,
+      ticketUrl: 'https://example.com',
+    };
     vi.mocked(fetchAllCalendarEvents).mockResolvedValue([{ id: 'evt-1', ...details }]);
     expect(await googleSources.shows.list()).toEqual([{ key: 'evt-1', ...details }]);
   });
 
   it('locates a show from its title only when the calendar has no location', async () => {
-    const show = { title: 'Konstruct - Duo', start: { date: '2027-01-28', time: '6:30 PM' } };
+    const show = { title: 'Konstruct - Duo', start: { date: '2027-01-28', time: '6:30 PM' }, endsAt: null };
     vi.mocked(fetchAllCalendarEvents).mockResolvedValue([
       { id: 'no-location', ...show },
       { id: 'located', ...show, venue: 'Old Town Square' },

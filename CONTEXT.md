@@ -5,7 +5,7 @@ The website for musician Kelso Kelly. Shows, photos and videos are managed in Go
 ## Shows
 
 **Show**:
-One performance by Kelso, managed as an entry in the show calendar. Its date and start time are always Mountain Time. It is upcoming until midnight Mountain Time on its day, then past.
+One performance by Kelso, managed as an entry in the show calendar. Its date, start time and end time are always Mountain Time. It is upcoming until midnight Mountain Time on its day, then past.
 _Avoid_: event, gig, concert
 
 **All-day show**:

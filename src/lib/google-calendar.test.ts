@@ -109,6 +109,7 @@ describe('fetchAllCalendarEvents (against a mocked googleapis client)', () => {
             location: 'The Aggie Theatre, 204 S College Ave, Fort Collins, CO',
             description: 'Tickets: https://eventbrite.com/e/1',
             start: { dateTime: '2026-08-15T02:00:00Z' },
+            end: { dateTime: '2026-08-15T04:00:00Z' },
           },
         ],
         nextPageToken: undefined,
@@ -122,6 +123,7 @@ describe('fetchAllCalendarEvents (against a mocked googleapis client)', () => {
         id: 'evt-1',
         title: 'Live at The Aggie',
         start: { date: '2026-08-14', time: '8:00 PM' },
+        endsAt: new Date('2026-08-15T04:00:00Z'),
         venue: 'The Aggie Theatre',
         address: 'The Aggie Theatre, 204 S College Ave, Fort Collins, CO',
         description: 'Tickets: https://eventbrite.com/e/1',
@@ -136,6 +138,12 @@ describe('fetchAllCalendarEvents (against a mocked googleapis client)', () => {
     });
     const [event] = await fetchAllCalendarEvents();
     expect(event.title).toBe('Untitled Event');
+  });
+
+  it('ignores the end Google makes up for an event without one', async () => {
+    const times = { start: { dateTime: '2026-08-15T02:00:00Z' }, end: { dateTime: '2026-08-15T03:00:00Z' } };
+    mockEventsList.mockResolvedValue({ data: { items: [{ id: 'evt-1', ...times, endTimeUnspecified: true }] } });
+    expect((await fetchAllCalendarEvents())[0].endsAt).toBeNull();
   });
 
   it('still lists an event with no start, so it is not taken for a removed one', async () => {

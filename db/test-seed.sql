@@ -9,6 +9,10 @@ INSERT INTO events (google_event_id, title, date, time, venue, address, descript
   ('e2e-event-past-1', 'New Year Show', CURRENT_DATE - INTERVAL '14 days', '9:00 PM', 'The Aggie Theatre', '204 S College Ave, Fort Collins, CO', NULL, NULL)
 ON CONFLICT (google_event_id) DO NOTHING;
 
+-- One show has an end time: 9:00 PM Mountain Time. The rest show only their start.
+UPDATE events SET ends_at = (date + TIME '21:00') AT TIME ZONE 'America/Denver'
+WHERE google_event_id = 'e2e-event-upcoming-1';
+
 -- Enough older shows that the schedule page has to hide some behind "Show more past shows".
 INSERT INTO events (google_event_id, title, date, time)
 SELECT 'e2e-event-older-' || n, 'Older Show ' || n, CURRENT_DATE - 30 * n, '7:00 PM'

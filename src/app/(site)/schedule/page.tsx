@@ -104,6 +104,7 @@ export default async function SchedulePage() {
               '@type': 'MusicEvent',
               name: show.title,
               startDate: show.isoStart,
+              ...(show.isoEnd && { endDate: show.isoEnd }),
               performer: {
                 '@type': 'MusicGroup',
                 name: 'Kelso Kelly',

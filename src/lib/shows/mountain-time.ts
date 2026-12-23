@@ -15,8 +15,8 @@ export interface StoredStart {
   time: string;
 }
 
-/** The start of a Google Calendar event: `dateTime` for a timed one, `date` for an all-day one */
-export interface GoogleStart {
+/** The start or end of a Google Calendar event: `dateTime` for a timed one, `date` for an all-day one */
+export interface GoogleTime {
   dateTime?: string | null;
   date?: string | null;
 }
@@ -24,11 +24,17 @@ export interface GoogleStart {
 export interface ShowTimes {
   /** Midnight for an all-day show */
   start: Date;
-  /** Three hours after the start, because we don't store end times, or the next midnight for an all-day show */
+  /** Three hours after the start if we don't know the real end, or the next midnight for an all-day show */
   end: Date;
   allDay: boolean;
   /** For search engines: an exact time with its UTC offset, or only the date for an all-day show */
   isoStart: string;
+  /** Null unless we know the real end */
+  isoEnd: string | null;
+  /** "7:00 PM", or null for an all-day show */
+  startLabel: string | null;
+  /** "7:00 PM – 9:00 PM", only the start if we don't know the real end, or null for an all-day show */
+  timeLabel: string | null;
 }
 
 const ASSUMED_LENGTH_MS = 3 * 60 * 60 * 1000;
@@ -41,13 +47,23 @@ export function mountainDate(at: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(at);
 }
 
+/** The Mountain Time clock at an instant, e.g. "7:00 PM" */
+function mountainClock(at: Date): string {
+  return at.toLocaleTimeString('en-US', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit' });
+}
+
+/** The instant of a timed Google Calendar start or end, or null for an all-day or unusable one */
+export function googleInstant(time: GoogleTime | undefined): Date | null {
+  if (!time?.dateTime) return null;
+  const at = new Date(time.dateTime);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
 /** What to store for a Google Calendar start, or null if it doesn't have a usable one */
-export function toStoredStart(start: GoogleStart | undefined): StoredStart | null {
+export function toStoredStart(start: GoogleTime | undefined): StoredStart | null {
   if (start?.dateTime) {
-    const at = new Date(start.dateTime);
-    if (Number.isNaN(at.getTime())) return null;
-    const time = at.toLocaleTimeString('en-US', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit' });
-    return { date: mountainDate(at), time };
+    const at = googleInstant(start);
+    return at && { date: mountainDate(at), time: mountainClock(at) };
   }
   return start?.date ? { date: start.date, time: ALL_DAY } : null;
 }
@@ -98,17 +114,36 @@ function mountainInstant(date: string, hour = 0, minute = 0): Date {
   return new Date(naive - utcOffsetMs(guess));
 }
 
-export function showTimes({ date, time }: StoredStart): ShowTimes {
+/** An instant in Mountain Time with its UTC offset, e.g. "2026-12-05T19:00:00-07:00" */
+function mountainIso(at: Date): string {
+  const offsetMs = utcOffsetMs(at.getTime());
+  const local = new Date(at.getTime() + offsetMs).toISOString().slice(0, 19);
+  return `${local}-${pad(-offsetMs / (60 * 60 * 1000))}:00`;
+}
+
+/** An `endsAt` that isn't after the start is ignored, like a missing one */
+export function showTimes({ date, time }: StoredStart, endsAt?: Date | null): ShowTimes {
   const clock = parseClock(time);
   if (!clock) {
-    return { start: mountainInstant(date), end: mountainInstant(nextDate(date)), allDay: true, isoStart: date };
+    return {
+      start: mountainInstant(date),
+      end: mountainInstant(nextDate(date)),
+      allDay: true,
+      isoStart: date,
+      isoEnd: null,
+      startLabel: null,
+      timeLabel: null,
+    };
   }
   const start = mountainInstant(date, clock.hour, clock.minute);
-  const offsetHours = -utcOffsetMs(start.getTime()) / (60 * 60 * 1000);
+  const realEnd = endsAt && endsAt > start ? endsAt : null;
   return {
     start,
-    end: new Date(start.getTime() + ASSUMED_LENGTH_MS),
+    end: realEnd ?? new Date(start.getTime() + ASSUMED_LENGTH_MS),
     allDay: false,
-    isoStart: `${date}T${pad(clock.hour)}:${pad(clock.minute)}:00-${pad(offsetHours)}:00`,
+    isoStart: mountainIso(start),
+    isoEnd: realEnd && mountainIso(realEnd),
+    startLabel: time,
+    timeLabel: realEnd ? `${time} – ${mountainClock(realEnd)}` : time,
   };
 }

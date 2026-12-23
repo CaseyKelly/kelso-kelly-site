@@ -98,7 +98,7 @@ export function NextShowCountdown({ shows }: { shows: CountdownShow[] }): React.
         <span className="mt-0.5 block truncate text-sm text-white">{show.title}</span>{' '}
         <span className="block truncate text-sm text-zinc-300">
           {show.dateLabel}
-          {show.timeLabel && ` · ${show.timeLabel}`}
+          {show.startLabel && ` · ${show.startLabel}`}
           {show.venue && show.venue !== show.title && (
             <>
               <span className="text-zinc-500"> · </span>

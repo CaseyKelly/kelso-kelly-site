@@ -3,7 +3,8 @@ import { upsertShow } from '@/lib/content-sync/store';
 import { sql } from '@/lib/db';
 import { getPastShows, getShow, getUpcomingShows } from './index';
 
-const add = (title: string, date: string, time = '7:00 PM') => upsertShow({ key: title, title, start: { date, time } });
+const add = (title: string, date: string, time = '7:00 PM') =>
+  upsertShow({ key: title, title, start: { date, time }, endsAt: null });
 const titles = (shows: { title: string }[]): string[] => shows.map((show) => show.title);
 
 beforeEach(async () => {
@@ -43,15 +44,21 @@ describe('getUpcomingShows and getPastShows', () => {
 
 describe('getShow', () => {
   it('returns the show on the right calendar day, or null for an unknown id', async () => {
-    await add('Live at The Aggie', '2026-08-15');
+    await upsertShow({
+      key: 'a',
+      title: 'Live at The Aggie',
+      start: { date: '2026-08-15', time: '7:00 PM' },
+      endsAt: new Date('2026-08-16T03:00:00Z'),
+    });
     const [{ id }] = await sql`SELECT id FROM events`;
 
     expect(await getShow(id)).toMatchObject({
       id,
       title: 'Live at The Aggie',
       date: '2026-08-15',
-      timeLabel: '7:00 PM',
+      timeLabel: '7:00 PM – 9:00 PM',
       isoStart: '2026-08-15T19:00:00-06:00',
+      isoEnd: '2026-08-15T21:00:00-06:00',
       dateLabels: { month: 'AUG', day: '15', short: 'Sat, Aug 15', long: 'Saturday, August 15, 2026' },
     });
     expect(await getShow(id + 1000)).toBeNull();

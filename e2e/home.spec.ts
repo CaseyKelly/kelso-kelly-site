@@ -13,6 +13,7 @@ test.describe('Home page', () => {
     // Upcoming shows section, seeded events
     await expect(page.getByRole('heading', { name: 'Upcoming Shows' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Live at The Whiskey Barrel' })).toBeVisible();
+    await expect(page.getByText('7:00 PM – 9:00 PM', { exact: true })).toBeVisible();
     await expect(page.getByText('123 Main St, Fort Collins, CO')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Summer Concert Series' })).toBeVisible();
 
@@ -26,6 +27,8 @@ test.describe('Home page', () => {
     const countdown = page.getByRole('link', { name: /Next show in .*Live at The Whiskey Barrel/ });
     await expect(countdown).toBeVisible();
     await expect(countdown).toHaveAttribute('href', /^\/schedule#show-\d+$/);
+    await expect(countdown).toContainText('7:00 PM');
+    await expect(countdown).not.toContainText('9:00 PM');
     // The clock fills in after hydration, without seconds while the show is days away
     await expect(countdown).toContainText(/Next show in \d+d \d{2}h \d{2}m Live at/);
 

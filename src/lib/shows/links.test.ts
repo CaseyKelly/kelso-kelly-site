@@ -28,6 +28,11 @@ describe('googleCalendarUrl', () => {
     expect(url.searchParams.get('details')).toContain('Tickets: https://example.com/tickets/1');
   });
 
+  it('ends when the show really does', () => {
+    const url = new URL(googleCalendarUrl(testShow({ ends_at: new Date('2026-12-06T04:00:00Z') })));
+    expect(url.searchParams.get('dates')).toBe('20261206T020000Z/20261206T040000Z');
+  });
+
   it('uses whole dates for an all-day show', () => {
     const url = new URL(googleCalendarUrl(testShow({ time: 'All Day', date: '2026-12-31' })));
     expect(url.searchParams.get('dates')).toBe('20261231/20270101');

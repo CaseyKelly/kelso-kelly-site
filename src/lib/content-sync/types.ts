@@ -12,6 +12,8 @@ export interface SourceItem {
 export interface ShowItem extends SourceItem {
   /** Null if the Source gives no usable start, which makes writing the show fail */
   start: StoredStart | null;
+  /** Null if the Source gives no end time */
+  endsAt: Date | null;
   venue?: string;
   address?: string;
   description?: string;

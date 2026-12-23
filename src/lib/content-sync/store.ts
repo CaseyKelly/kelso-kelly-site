@@ -30,12 +30,13 @@ export async function upsertShow(show: ShowItem): Promise<WriteAction> {
   return writeAction(
     await sql`
     INSERT INTO events (
-      google_event_id, title, date, time, venue, address, description, ticket_url, updated_at
+      google_event_id, title, date, time, ends_at, venue, address, description, ticket_url, updated_at
     ) VALUES (
       ${show.key},
       ${show.title},
       ${show.start.date},
       ${show.start.time},
+      ${show.endsAt},
       ${show.venue ?? null},
       ${show.address ?? null},
       ${show.description ?? null},
@@ -47,6 +48,7 @@ export async function upsertShow(show: ShowItem): Promise<WriteAction> {
       title = EXCLUDED.title,
       date = EXCLUDED.date,
       time = EXCLUDED.time,
+      ends_at = EXCLUDED.ends_at,
       venue = EXCLUDED.venue,
       address = EXCLUDED.address,
       description = EXCLUDED.description,
@@ -56,6 +58,7 @@ export async function upsertShow(show: ShowItem): Promise<WriteAction> {
       events.title IS DISTINCT FROM EXCLUDED.title OR
       events.date IS DISTINCT FROM EXCLUDED.date OR
       events.time IS DISTINCT FROM EXCLUDED.time OR
+      events.ends_at IS DISTINCT FROM EXCLUDED.ends_at OR
       events.venue IS DISTINCT FROM EXCLUDED.venue OR
       events.address IS DISTINCT FROM EXCLUDED.address OR
       events.description IS DISTINCT FROM EXCLUDED.description OR

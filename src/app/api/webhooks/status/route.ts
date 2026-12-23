@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getWebhookActivity } from '@/lib/db';
 import { webhookChannels } from '@/lib/webhook-channels';
+import { denyUnlessAuthorized } from '@/lib/route-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,12 +13,8 @@ export const dynamic = 'force-dynamic';
  * receiver. Requires WEBHOOK_SETUP_SECRET.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const authHeader = request.headers.get('authorization');
-  const expectedAuth = `Bearer ${process.env.WEBHOOK_SETUP_SECRET}`;
-
-  if (!process.env.WEBHOOK_SETUP_SECRET || authHeader !== expectedAuth) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = denyUnlessAuthorized(request, 'WEBHOOK_SETUP_SECRET');
+  if (denied) return denied;
 
   try {
     const now = Date.now();

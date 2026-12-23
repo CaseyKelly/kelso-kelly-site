@@ -3,6 +3,7 @@ import { webhookChannels, type ReconcileReport } from '@/lib/webhook-channels';
 import { sendWebhookAlert } from '@/lib/notifications';
 import { CRON_MONITORS, withCronMonitor } from '@/lib/cron-monitor';
 import { reportError } from '@/lib/report-error';
+import { denyUnlessAuthorized } from '@/lib/route-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,10 +13,8 @@ export const dynamic = 'force-dynamic';
  * retire duplicates and stale channels (see webhookChannels.reconcile).
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const authHeader = request.headers.get('authorization');
-  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = denyUnlessAuthorized(request, 'CRON_SECRET');
+  if (denied) return denied;
 
   return withCronMonitor(request, CRON_MONITORS['/api/cron/reconcile-webhooks'], runReconcileJob);
 }

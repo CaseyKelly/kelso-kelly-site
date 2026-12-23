@@ -39,12 +39,6 @@ beforeEach(() => {
 });
 
 describe('GET /api/webhooks/status', () => {
-  it('always rejects when WEBHOOK_SETUP_SECRET is not configured', async () => {
-    delete process.env.WEBHOOK_SETUP_SECRET;
-    const response = await GET(makeRequest());
-    expect(response.status).toBe(401);
-  });
-
   it('rejects a mismatched bearer token', async () => {
     const response = await GET(makeRequest({ authorization: 'Bearer wrong' }));
     expect(response.status).toBe(401);

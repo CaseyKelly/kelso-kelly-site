@@ -64,8 +64,8 @@ Sync/cron/webhook routes under `src/app/api/` authenticate via
 `CRON_SECRET` as a Bearer token (see the `Route Handler with Auth` pattern in
 AGENTS.md). Check that:
 
-- New cron/sync endpoints check `Authorization: Bearer ${CRON_SECRET}` (or
-  the equivalent webhook verification) before doing any work.
+- New cron/sync endpoints call `denyUnlessAuthorized(request, 'CRON_SECRET')`
+  (or the equivalent webhook verification) before doing any work.
 - API routes return JSON with an explicit status code, including on the
   error path (`{ success: false, message }` with a non-200 status), not a
   thrown error left unhandled.

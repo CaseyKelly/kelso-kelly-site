@@ -37,33 +37,24 @@ const failed = (message: string): SyncResult => ({
   details: emptyCounts(),
 });
 
-function makeRequest(headers: Record<string, string> = {}) {
+function makeRequest(headers: Record<string, string> = { authorization: 'Bearer super-secret' }) {
   return new NextRequest('http://localhost/api/sync-calendar', { headers });
 }
 
 beforeEach(() => {
   mockedSync.mockReset();
   checkIns.length = 0;
-  delete process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'super-secret';
 });
 
 describe('GET /api/sync-calendar', () => {
-  it('runs the sync when CRON_SECRET is not configured', async () => {
-    mockedSync.mockResolvedValue(synced);
-    const response = await GET(makeRequest());
-    expect(response.status).toBe(200);
-    expect(mockedSync).toHaveBeenCalled();
-  });
-
-  it('rejects requests with a missing/incorrect bearer token when CRON_SECRET is configured', async () => {
-    process.env.CRON_SECRET = 'super-secret';
+  it('rejects an incorrect bearer token', async () => {
     const response = await GET(makeRequest({ authorization: 'Bearer wrong' }));
     expect(response.status).toBe(401);
     expect(mockedSync).not.toHaveBeenCalled();
   });
 
   it('accepts a matching bearer token', async () => {
-    process.env.CRON_SECRET = 'super-secret';
     mockedSync.mockResolvedValue(synced);
     const response = await GET(makeRequest({ authorization: 'Bearer super-secret' }));
     expect(response.status).toBe(200);
@@ -83,28 +74,25 @@ describe('POST /api/sync-calendar', () => {
     ['?release-held-removals=true', true],
   ])('with query "%s", releases held removals: %s', async (query, releaseHeldRemovals) => {
     mockedSync.mockResolvedValue(synced);
-    await POST(new NextRequest(`http://localhost/api/sync-calendar${query}`, { method: 'POST' }));
+    await POST(
+      new NextRequest(`http://localhost/api/sync-calendar${query}`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer super-secret' },
+      })
+    );
     expect(mockedSync).toHaveBeenCalledExactlyOnceWith('shows', {
       trigger: 'manual',
       releaseHeldRemovals,
     });
   });
 
-  it('triggers a sync when CRON_SECRET is not configured', async () => {
-    mockedSync.mockResolvedValue(synced);
-    const response = await POST(makeRequest());
-    expect(response.status).toBe(200);
-  });
-
-  it('rejects an incorrect bearer token when CRON_SECRET is configured', async () => {
-    process.env.CRON_SECRET = 'super-secret';
+  it('rejects an incorrect bearer token', async () => {
     const response = await POST(makeRequest({ authorization: 'Bearer wrong' }));
     expect(response.status).toBe(401);
     expect(mockedSync).not.toHaveBeenCalled();
   });
 
   it('accepts a matching bearer token', async () => {
-    process.env.CRON_SECRET = 'super-secret';
     mockedSync.mockResolvedValue(synced);
     const response = await POST(makeRequest({ authorization: 'Bearer super-secret' }));
     expect(response.status).toBe(200);
@@ -113,10 +101,6 @@ describe('POST /api/sync-calendar', () => {
 
 describe('Sentry cron monitoring', () => {
   const cronHeaders = { 'user-agent': 'vercel-cron/1.0', authorization: 'Bearer super-secret' };
-
-  beforeEach(() => {
-    process.env.CRON_SECRET = 'super-secret';
-  });
 
   it('checks in ok for a successful Vercel Cron run', async () => {
     mockedSync.mockResolvedValue(synced);

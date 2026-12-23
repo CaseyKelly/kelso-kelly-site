@@ -244,7 +244,7 @@ BLOB_READ_WRITE_TOKEN="vercel_blob_..."
 # Site URL (update after deployment)
 SITE_URL="https://your-site.vercel.app"
 
-# Optional: Security secrets (generate random strings)
+# Security secrets (generate random strings; a route refuses every request if its secret is missing)
 REVALIDATE_SECRET="your-random-secret-here"
 WEBHOOK_SETUP_SECRET="your-random-secret-here"
 CRON_SECRET="your-random-secret-here"
@@ -280,13 +280,16 @@ Open terminal and run:
 # Replace with your actual Vercel URL
 
 # Sync calendar events
-curl -X POST https://kelso-kelly-site.vercel.app/api/sync-calendar
+curl -X POST https://kelso-kelly-site.vercel.app/api/sync-calendar \
+  -H "Authorization: Bearer YOUR_CRON_SECRET"
 
 # Sync photos (may take a few minutes)
-curl -X POST https://kelso-kelly-site.vercel.app/api/sync-photos
+curl -X POST https://kelso-kelly-site.vercel.app/api/sync-photos \
+  -H "Authorization: Bearer YOUR_CRON_SECRET"
 
 # Sync videos
-curl -X POST https://kelso-kelly-site.vercel.app/api/sync-videos
+curl -X POST https://kelso-kelly-site.vercel.app/api/sync-videos \
+  -H "Authorization: Bearer YOUR_CRON_SECRET"
 ```
 
 ### 8.4 Set Up Webhooks
@@ -324,7 +327,7 @@ curl -X POST https://kelso-kelly-site.vercel.app/api/webhooks/setup \
 ### Test Videos
 
 - [ ] Add a YouTube link to the Google Sheet
-- [ ] Run manual sync: `curl -X POST https://your-site.vercel.app/api/sync-videos`
+- [ ] Run manual sync: `curl -X POST -H "Authorization: Bearer YOUR_CRON_SECRET" https://your-site.vercel.app/api/sync-videos`
 - [ ] Refresh media page
 - [ ] Video should appear!
 

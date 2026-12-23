@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { webhookChannels } from '@/lib/webhook-channels';
+import { denyUnlessAuthorized } from '@/lib/route-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,13 +10,8 @@ export const dynamic = 'force-dynamic';
  * Body: { "reinitialize": true } to re-setup after cleanup
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  // Authentication check
-  const authHeader = request.headers.get('authorization');
-  const expectedAuth = `Bearer ${process.env.WEBHOOK_SETUP_SECRET}`;
-
-  if (!process.env.WEBHOOK_SETUP_SECRET || authHeader !== expectedAuth) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = denyUnlessAuthorized(request, 'WEBHOOK_SETUP_SECRET');
+  if (denied) return denied;
 
   try {
     const body = await request.json().catch(() => ({ reinitialize: false }));

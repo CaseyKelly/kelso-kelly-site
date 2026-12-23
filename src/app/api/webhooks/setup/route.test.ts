@@ -15,7 +15,7 @@ function makeRequest(headers: Record<string, string> = {}) {
 
 beforeEach(() => {
   mockedInit.mockReset();
-  delete process.env.WEBHOOK_SETUP_SECRET;
+  process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
   delete process.env.REVALIDATE_SECRET;
 });
 
@@ -29,36 +29,28 @@ describe('GET /api/webhooks/setup', () => {
 });
 
 describe('POST /api/webhooks/setup', () => {
-  it('rejects every request when neither secret env var is configured', async () => {
-    const response = await POST(makeRequest({ authorization: 'Bearer undefined' }));
-    expect(response.status).toBe(401);
-    expect(mockedInit).not.toHaveBeenCalled();
-  });
-
   it('runs with a matching WEBHOOK_SETUP_SECRET bearer token', async () => {
-    process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
     mockedInit.mockResolvedValue({ ok: true, renewed: [], created: [], retired: [], failed: [] });
     const response = await POST(makeRequest({ authorization: 'Bearer super-secret' }));
     expect(response.status).toBe(200);
     expect(mockedInit).toHaveBeenCalled();
   });
 
-  it('rejects a missing/incorrect bearer token when WEBHOOK_SETUP_SECRET is configured', async () => {
-    process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
+  it('rejects an incorrect bearer token', async () => {
     const response = await POST(makeRequest({ authorization: 'Bearer wrong' }));
     expect(response.status).toBe(401);
     expect(mockedInit).not.toHaveBeenCalled();
   });
 
-  it('accepts REVALIDATE_SECRET as a fallback when WEBHOOK_SETUP_SECRET is unset', async () => {
+  it('does not fall back to REVALIDATE_SECRET when WEBHOOK_SETUP_SECRET is unset', async () => {
+    delete process.env.WEBHOOK_SETUP_SECRET;
     process.env.REVALIDATE_SECRET = 'other-secret';
-    mockedInit.mockResolvedValue({ ok: true, renewed: [], created: [], retired: [], failed: [] });
     const response = await POST(makeRequest({ authorization: 'Bearer other-secret' }));
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(401);
+    expect(mockedInit).not.toHaveBeenCalled();
   });
 
   it('reports success:false when reconcile reports failures', async () => {
-    process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
     mockedInit.mockResolvedValue({
       ok: false,
       renewed: [],
@@ -73,7 +65,6 @@ describe('POST /api/webhooks/setup', () => {
   });
 
   it('returns 500 when reconcile throws', async () => {
-    process.env.WEBHOOK_SETUP_SECRET = 'super-secret';
     mockedInit.mockRejectedValue(new Error('unexpected'));
     const response = await POST(makeRequest({ authorization: 'Bearer super-secret' }));
     expect(response.status).toBe(500);

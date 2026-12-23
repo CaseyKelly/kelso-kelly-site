@@ -245,7 +245,7 @@ BLOB_READ_WRITE_TOKEN="vercel_blob_..."
 # Public base URL Google sends webhook notifications to (optional; defaults to https://kelso-kelly-site.vercel.app)
 SITE_URL="https://your-site.vercel.app"
 
-# Optional: Secrets for API security
+# Secrets for the sync, cron and admin routes (a route refuses every request if its secret is missing)
 REVALIDATE_SECRET="your-random-secret-here"
 WEBHOOK_SETUP_SECRET="your-random-secret-here"
 CRON_SECRET="your-random-secret-here"
@@ -284,13 +284,16 @@ Open your terminal and run these commands to populate the database:
 
 ```bash
 # Sync calendar events
-curl -X POST https://your-site.vercel.app/api/sync-calendar
+curl -X POST https://your-site.vercel.app/api/sync-calendar \
+  -H "Authorization: Bearer YOUR_CRON_SECRET"
 
 # Sync photos (this may take a few minutes)
-curl -X POST https://your-site.vercel.app/api/sync-photos
+curl -X POST https://your-site.vercel.app/api/sync-photos \
+  -H "Authorization: Bearer YOUR_CRON_SECRET"
 
 # Sync videos
-curl -X POST https://your-site.vercel.app/api/sync-videos
+curl -X POST https://your-site.vercel.app/api/sync-videos \
+  -H "Authorization: Bearer YOUR_CRON_SECRET"
 ```
 
 Check the responses to ensure everything worked.
@@ -324,7 +327,7 @@ This sets up automatic syncing when:
 ### For You (Admin)
 
 **Manual Syncs:**
-You can trigger syncs anytime:
+You can trigger syncs anytime. Send the header `Authorization: Bearer YOUR_CRON_SECRET`:
 
 ```bash
 POST /api/sync-calendar
@@ -333,7 +336,7 @@ POST /api/sync-videos
 ```
 
 **Webhook Management:**
-Webhooks auto-renew via cron job every 12 hours, but you can reconcile them immediately:
+Webhooks auto-renew via cron job every 12 hours, but you can reconcile them immediately. Send the header `Authorization: Bearer YOUR_WEBHOOK_SETUP_SECRET`:
 
 ```bash
 POST /api/webhooks/setup
@@ -388,7 +391,7 @@ SELECT * FROM sync_log ORDER BY synced_at DESC LIMIT 10;
    ```sql
    SELECT * FROM webhook_channels WHERE resource_type = 'calendar';
    ```
-4. Manually trigger sync: `POST /api/sync-calendar`
+4. Manually trigger sync: `POST /api/sync-calendar` with the header `Authorization: Bearer YOUR_CRON_SECRET`
 
 ### Photos Not Syncing
 
@@ -399,11 +402,11 @@ SELECT * FROM sync_log ORDER BY synced_at DESC LIMIT 10;
    ```sql
    SELECT * FROM webhook_channels WHERE resource_type = 'drive';
    ```
-5. Manually trigger sync: `POST /api/sync-photos`
+5. Manually trigger sync: `POST /api/sync-photos` with the header `Authorization: Bearer YOUR_CRON_SECRET`
 
 ### Webhooks Expired
 
-Webhooks auto-renew every 12 hours via cron job. To fix them immediately:
+Webhooks auto-renew every 12 hours via cron job. To fix them immediately, send this with the header `Authorization: Bearer YOUR_WEBHOOK_SETUP_SECRET`:
 
 ```bash
 POST /api/webhooks/setup

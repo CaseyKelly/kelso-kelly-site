@@ -107,8 +107,8 @@ export async function runContentSync<Item extends SourceItem>(
 
   /**
    * Email about a failed run, unless an earlier run in the same spell of
-   * failures already did. Then log it, noting an email that didn't go out so
-   * the next failed run tries again.
+   * failures already did. Then log it, noting whether that email has gone out.
+   * If it hasn't, the next failed run tries again.
    */
   async function emailAndLogFailure(problem: string, logMessage: string, alreadyEmailed: boolean): Promise<void> {
     const unlisted = failures.length - MAX_EMAILED_FAILURES;
@@ -122,7 +122,7 @@ export async function runContentSync<Item extends SourceItem>(
           counts,
         },
       }));
-    await log('error', emailed ? logMessage : `${logMessage}${store.EMAIL_NOT_SENT}`);
+    await log('error', emailed ? `${logMessage}${store.FAILURE_EMAILED}` : logMessage);
   }
 
   async function log(status: DbSyncLog['status'], message: string): Promise<void> {

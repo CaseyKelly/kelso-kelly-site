@@ -8,8 +8,8 @@ const PHOTO_CATEGORY: DbPhoto['category'] = 'performance';
 /** How a run's message records held removals; lastRun looks for it */
 export const HELD_LABEL = 'Held: ';
 
-/** Added to a failed run's message when its email didn't go out, so the next failed run sends one */
-export const EMAIL_NOT_SENT = ' (failure email not sent)';
+/** Added to a failed run's message once its spell of failures has been emailed about; lastRun looks for it */
+export const FAILURE_EMAILED = ' (failure emailed)';
 
 /**
  * Read the outcome of an upsert that ends in `RETURNING (xmax = 0) AS inserted`.
@@ -231,7 +231,7 @@ export async function lastRun(syncType: DbSyncLog['sync_type']): Promise<LastRun
   if (rows.length === 0) return { failureEmailed: false, held: false };
   const { status, message } = rows[0];
   return {
-    failureEmailed: status === 'error' && !message?.includes(EMAIL_NOT_SENT),
+    failureEmailed: status === 'error' && (message?.includes(FAILURE_EMAILED) ?? false),
     held: status === 'removals_held' || (message?.includes(HELD_LABEL) ?? false),
   };
 }

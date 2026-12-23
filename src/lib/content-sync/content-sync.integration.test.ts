@@ -346,10 +346,18 @@ describe('failure emails', () => {
 
     expect(emails()).toHaveLength(2);
     expect((await logs()).map((l) => l.message)).toEqual([
-      'Error: Google is down (failure email not sent)',
       'Error: Google is down',
-      'Error: Google is down',
+      'Error: Google is down (failure emailed)',
+      'Error: Google is down (failure emailed)',
     ]);
+  });
+
+  it('emails when the last run failed before failures were emailed about', async () => {
+    await sql`INSERT INTO sync_log (sync_type, status, message) VALUES ('calendar', 'error', 'Error: Google is down')`;
+    shows.error = new Error('Google is down');
+    await contentSync.run('shows', { trigger: 'cron' });
+    await contentSync.run('shows', { trigger: 'cron' });
+    expect(emails()).toHaveLength(1);
   });
 
   it('describes 10 failures and counts the rest', async () => {

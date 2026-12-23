@@ -11,6 +11,9 @@ export const HELD_LABEL = 'Held: ';
 /** Added to a failed run's message once its spell of failures has been emailed about; lastRun looks for it */
 export const FAILURE_EMAILED = ' (failure emailed)';
 
+/** The same, for a run that failed as a whole rather than on some items */
+export const RUN_FAILURE_EMAILED = ' (whole run failure emailed)';
+
 /**
  * Read the outcome of an upsert that ends in `RETURNING (xmax = 0) AS inserted`.
  * No row means its WHERE clause found nothing to change.
@@ -160,32 +163,27 @@ export async function listVideoKeys(): Promise<Set<string>> {
 }
 
 export async function upsertVideo(video: VideoItem): Promise<WriteAction> {
+  if (video.problem) throw new Error(video.problem);
   return writeAction(
     await sql`
     INSERT INTO videos (
-      title, youtube_url, thumbnail_url, description, category, order_index, updated_at
+      title, youtube_url, description, order_index, updated_at
     ) VALUES (
       ${video.title},
       ${video.key},
-      ${video.thumbnailUrl ?? null},
       ${video.description ?? null},
-      ${video.category ?? null},
-      ${video.orderIndex ?? 0},
+      ${video.orderIndex},
       NOW()
     )
     ON CONFLICT (youtube_url)
     DO UPDATE SET
       title = EXCLUDED.title,
-      thumbnail_url = EXCLUDED.thumbnail_url,
       description = EXCLUDED.description,
-      category = EXCLUDED.category,
       order_index = EXCLUDED.order_index,
       updated_at = NOW()
     WHERE
       videos.title IS DISTINCT FROM EXCLUDED.title OR
-      videos.thumbnail_url IS DISTINCT FROM EXCLUDED.thumbnail_url OR
       videos.description IS DISTINCT FROM EXCLUDED.description OR
-      videos.category IS DISTINCT FROM EXCLUDED.category OR
       videos.order_index IS DISTINCT FROM EXCLUDED.order_index
     RETURNING (xmax = 0) AS inserted
   `
@@ -218,6 +216,8 @@ export async function completedRunWithin(syncType: DbSyncLog['sync_type'], windo
 interface LastRun {
   /** It failed, and an email about that has gone out */
   failureEmailed: boolean;
+  /** It failed as a whole, and an email about that has gone out */
+  runFailureEmailed: boolean;
   held: boolean;
 }
 
@@ -232,10 +232,12 @@ export async function lastRun(syncType: DbSyncLog['sync_type']): Promise<LastRun
     ORDER BY synced_at DESC, id DESC
     LIMIT 1
   `) as Pick<DbSyncLog, 'status' | 'message'>[];
-  if (rows.length === 0) return { failureEmailed: false, held: false };
+  if (rows.length === 0) return { failureEmailed: false, runFailureEmailed: false, held: false };
   const { status, message } = rows[0];
+  const runFailureEmailed = status === 'error' && (message?.includes(RUN_FAILURE_EMAILED) ?? false);
   return {
-    failureEmailed: status === 'error' && (message?.includes(FAILURE_EMAILED) ?? false),
+    failureEmailed: runFailureEmailed || (status === 'error' && (message?.includes(FAILURE_EMAILED) ?? false)),
+    runFailureEmailed,
     held: status === 'removals_held' || (message?.includes(HELD_LABEL) ?? false),
   };
 }

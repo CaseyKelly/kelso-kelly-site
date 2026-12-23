@@ -154,11 +154,11 @@ KelsoKellyMusic/
 
 Example:
 
-| Title               | YouTube URL                        | Category | Description      | Order |
-| ------------------- | ---------------------------------- | -------- | ---------------- | ----- |
-| Live at Oskar Blues | https://youtube.com/watch?v=abc123 | live     | Full performance | 1     |
+| Title               | YouTube URL                             | Category | Description      | Order |
+| ------------------- | --------------------------------------- | -------- | ---------------- | ----- |
+| Live at Oskar Blues | https://youtube.com/watch?v=dQw4w9WgXcQ | live     | Full performance | 1     |
 
-**Valid categories:** `live`, `music-video`, `interview`
+Keep these columns where they are, with these headings. The site shows videos in the sheet's row order, with the first one featured on the home page. It ignores Category and Order.
 
 ### 4.4 Share Sheet with Service Account
 

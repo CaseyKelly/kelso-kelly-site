@@ -12,6 +12,12 @@ _Avoid_: event, gig, concert
 A Show the calendar gives a date but no start time.
 _Avoid_: TBD show, untimed show
 
+## Videos
+
+**Featured video**:
+The first video in the Videos sheet, shown on the home page. New uploads go in just below it, so it stays featured until someone moves it.
+_Avoid_: pinned video, top video
+
 ## Content sync
 
 **Source**:

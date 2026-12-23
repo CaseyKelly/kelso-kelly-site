@@ -28,9 +28,7 @@ const asset = { url: 'https://blob.example.com/photo-1.webp', width: 1920, heigh
 const video: VideoItem = {
   key: 'https://youtu.be/dQw4w9WgXcQ',
   title: 'Live at The Aggie',
-  thumbnailUrl: 'https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
   description: 'Full set',
-  category: 'live',
   orderIndex: 0,
 };
 
@@ -77,17 +75,14 @@ describe('upsertPhoto', () => {
 });
 
 describe('upsertVideo', () => {
-  it.each([
-    { title: 'New' },
-    { thumbnailUrl: undefined },
-    { description: undefined },
-    { category: undefined },
-    { orderIndex: 5 },
-  ])('notices a change to %o', async (change) => {
-    expect(await upsertVideo(video)).toBe('created');
-    expect(await upsertVideo(video)).toBe('unchanged');
-    expect(await upsertVideo({ ...video, ...change })).toBe('updated');
-  });
+  it.each([{ title: 'New' }, { description: undefined }, { orderIndex: 5 }])(
+    'notices a change to %o',
+    async (change) => {
+      expect(await upsertVideo(video)).toBe('created');
+      expect(await upsertVideo(video)).toBe('unchanged');
+      expect(await upsertVideo({ ...video, ...change })).toBe('updated');
+    }
+  );
 });
 
 describe('updatePhotoMetadata', () => {

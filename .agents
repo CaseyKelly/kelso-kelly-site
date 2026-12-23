@@ -154,7 +154,7 @@ curl -X POST https://kelso-kelly-site.vercel.app/api/sync-videos \
 ### Modifying Sync Logic
 - Calendar sync: `src/lib/google-calendar.ts` and `src/lib/content-sync/`
 - Photos sync: `src/lib/google-drive.ts` and `src/lib/content-sync/`
-- Videos sync: `src/lib/google-sheets.ts` and `src/lib/content-sync/`
+- Videos sync: `src/lib/google-sheets.ts`, `src/lib/videos/` and `src/lib/content-sync/`
 
 ## Development Workflow
 

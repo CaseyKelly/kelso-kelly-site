@@ -1,4 +1,4 @@
-import type { DbVideo, SyncTrigger } from '@/lib/db';
+import type { SyncTrigger } from '@/lib/db';
 import type { StoredStart } from '@/lib/shows/mountain-time';
 
 export type ContentType = 'shows' | 'photos' | 'videos';
@@ -26,12 +26,12 @@ export interface PhotoItem extends SourceItem {
   orderIndex: number;
 }
 
-/** Keyed by YouTube URL */
+/** Keyed by YouTube link */
 export interface VideoItem extends SourceItem {
-  thumbnailUrl?: string;
   description?: string;
-  category?: NonNullable<DbVideo['category']>;
-  orderIndex?: number;
+  orderIndex: number;
+  /** What needs fixing in the sheet first. Writing the video fails with this message. */
+  problem?: string;
 }
 
 export interface ContentSource<Item extends SourceItem> {

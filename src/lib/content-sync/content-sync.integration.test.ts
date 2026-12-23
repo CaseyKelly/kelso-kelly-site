@@ -344,6 +344,19 @@ describe('failure emails', () => {
     ]);
   });
 
+  it('takes a video down when its link breaks, syncs the rest and says which row to fix', async () => {
+    videos.items = [video(1), video(2)];
+    await contentSync.run('videos', { trigger: 'manual' });
+
+    const problem = 'Row 3 of the Videos sheet has no usable YouTube link';
+    videos.items = [video(1, { title: 'Renamed' }), video(2, { key: 'oops', problem })];
+    await contentSync.run('videos', { trigger: 'manual' });
+
+    const rows = await sql`SELECT title FROM videos`;
+    expect(rows.map((row) => row.title)).toEqual(['Renamed']);
+    expect(emails()).toMatchObject([{ details: { failures: [`Video 2: Error: ${problem}`] } }]);
+  });
+
   it('names an item it could not remove by its key', async () => {
     shows.items = [show(1), show(2)];
     await contentSync.run('shows', { trigger: 'manual' });
@@ -368,8 +381,8 @@ describe('failure emails', () => {
     expect(emails()).toHaveLength(2);
     expect((await logs()).map((l) => l.message)).toEqual([
       'Error: Google is down',
-      'Error: Google is down (failure emailed)',
-      'Error: Google is down (failure emailed)',
+      'Error: Google is down (whole run failure emailed)',
+      'Error: Google is down (whole run failure emailed)',
     ]);
   });
 
@@ -394,12 +407,9 @@ describe('failure emails', () => {
     shows.items = [badShow(1)];
     await contentSync.run('shows', { trigger: 'cron' });
     await contentSync.run('shows', { trigger: 'cron' });
-    shows.error = new Error('Google is down');
-    await contentSync.run('shows', { trigger: 'webhook' });
     expect(emails()).toHaveLength(1);
-    expect(reportError).toHaveBeenCalledTimes(3);
+    expect(reportError).toHaveBeenCalledTimes(2);
 
-    shows.error = null;
     shows.items = [show(1)];
     await contentSync.run('shows', { trigger: 'cron' });
     expect(emails()).toHaveLength(1);
@@ -407,6 +417,21 @@ describe('failure emails', () => {
     shows.items = [badShow(1)];
     await contentSync.run('shows', { trigger: 'webhook' });
     expect(emails()).toHaveLength(2);
+  });
+
+  it('emails again when some items were failing and then the whole run fails, but not the other way round', async () => {
+    shows.items = [badShow(1)];
+    await contentSync.run('shows', { trigger: 'manual' });
+    shows.error = new Error('Google is down');
+    await contentSync.run('shows', { trigger: 'manual' });
+    await contentSync.run('shows', { trigger: 'manual' });
+    shows.error = null;
+    await contentSync.run('shows', { trigger: 'manual' });
+
+    expect(emails().map(({ message }) => message.split('.')[0])).toEqual([
+      'Not all shows could be synced',
+      'The sync of shows failed, so the site may be out of date',
+    ]);
   });
 
   it('emails about one content type while another is already failing', async () => {

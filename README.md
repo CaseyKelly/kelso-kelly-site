@@ -157,6 +157,7 @@ src/
 └── lib/
     ├── content-sync/      # Show, photo, and video sync + change-detecting upserts
     ├── shows/             # Show queries, Mountain Time dates, calendar links, countdown
+    ├── videos/            # Video queries, YouTube link reader, Videos sheet layout
     ├── db.ts              # Neon connection, types, and page queries
     ├── webhook-channels/  # Webhook channel renewal, recovery, verification
     ├── push-receiver/     # Checks Google's push notifications and starts the work

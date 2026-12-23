@@ -12,41 +12,14 @@ import { Equalizer } from '@/components/ui/Equalizer';
 import { Reveal } from '@/components/ui/Reveal';
 import { SoundwaveDivider } from '@/components/ui/SoundwaveDivider';
 import { siteConfig } from '@/data/site-config';
-import { getVideos, DbVideo } from '@/lib/db';
 import { getUpcomingShows, toCountdownShow, type Show } from '@/lib/shows';
+import { getVideos, type Video } from '@/lib/videos';
 
 export const revalidate = 60;
 
-function getYouTubeId(url: string): string | null {
-  if (!url) return null;
-
-  try {
-    const patterns = [
-      /(?:youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{10,12})/,
-      /(?:youtu\.be\/)([a-zA-Z0-9_-]{10,12})/,
-      /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{10,12})/,
-      /(?:youtube\.com\/v\/)([a-zA-Z0-9_-]{10,12})/,
-      /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{10,12})/,
-    ];
-
-    for (const pattern of patterns) {
-      const match = url.match(pattern);
-      if (match && match[1]) {
-        return match[1];
-      }
-    }
-
-    console.warn('Could not extract YouTube ID from URL:', url);
-    return null;
-  } catch (error) {
-    console.error('Error parsing YouTube URL:', error);
-    return null;
-  }
-}
-
 export default async function HomePage() {
   let upcomingShows: Show[] = [];
-  let videos: DbVideo[] = [];
+  let videos: Video[] = [];
   try {
     upcomingShows = await getUpcomingShows();
   } catch (error) {
@@ -176,22 +149,13 @@ export default async function HomePage() {
 
             <Reveal className="max-w-5xl mx-auto" delay={100}>
               <div className="relative aspect-video overflow-hidden bg-zinc-900 shadow-2xl shadow-black/60">
-                {(() => {
-                  const youtubeId = getYouTubeId(featuredVideo.youtube_url);
-                  return youtubeId ? (
-                    <iframe
-                      src={`https://www.youtube.com/embed/${youtubeId}?rel=0`}
-                      title={featuredVideo.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                      className="absolute inset-0 w-full h-full border-0"
-                    />
-                  ) : (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4">
-                      <p className="text-zinc-500 text-sm text-center">Unable to load video</p>
-                    </div>
-                  );
-                })()}
+                <iframe
+                  src={`https://www.youtube.com/embed/${featuredVideo.youtubeId}?rel=0`}
+                  title={featuredVideo.title}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  className="absolute inset-0 w-full h-full border-0"
+                />
               </div>
               {featuredVideo.description && (
                 <p className="text-center text-zinc-400 mt-6">{featuredVideo.description}</p>

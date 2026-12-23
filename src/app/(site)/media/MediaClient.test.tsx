@@ -25,24 +25,7 @@ const photos = [
   },
 ];
 
-const videos = [
-  {
-    id: 1,
-    title: 'Full Set',
-    youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-    thumbnail_url: null,
-    category: 'live',
-    description: 'A great set',
-  },
-  {
-    id: 2,
-    title: 'Broken Link',
-    youtube_url: 'not-a-real-url',
-    thumbnail_url: null,
-    category: null,
-    description: null,
-  },
-];
+const videos = [{ id: 1, title: 'Full Set', description: 'A great set', youtubeId: 'dQw4w9WgXcQ' }];
 
 describe('MediaClient', () => {
   it('shows the photo grid by default', () => {
@@ -57,20 +40,13 @@ describe('MediaClient', () => {
     expect(screen.getByText('Photos Coming Soon')).toBeInTheDocument();
   });
 
-  it('switches to the videos tab and renders an embedded iframe for a valid YouTube URL', async () => {
+  it('switches to the videos tab and embeds each video', async () => {
     render(<MediaClient photos={photos} videos={videos} />);
     await userEvent.click(screen.getByRole('button', { name: /videos/i }));
 
     expect(screen.getByText('Full Set')).toBeInTheDocument();
     const iframe = document.querySelector('iframe[src*="dQw4w9WgXcQ"]');
     expect(iframe).not.toBeNull();
-  });
-
-  it('shows a graceful fallback instead of crashing for an unparseable video URL', async () => {
-    render(<MediaClient photos={photos} videos={videos} />);
-    await userEvent.click(screen.getByRole('button', { name: /videos/i }));
-
-    expect(screen.getByText('Unable to load video')).toBeInTheDocument();
   });
 
   it('opens the lightbox when a photo is clicked, and closes it via the close button', async () => {

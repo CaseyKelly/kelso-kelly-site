@@ -12,7 +12,7 @@ review misses because they're specific to this codebase.
 
 `src/lib/content-sync/` syncs Google Calendar/Drive/Sheets into Postgres
 (Neon), and pages read only from Postgres (`src/lib/shows/` for shows,
-`src/lib/db.ts` for the rest). Flag any change that:
+`src/lib/videos/` for videos, `src/lib/db.ts` for the rest). Flag any change that:
 
 - Has a page or component fetch data directly from a Google API instead of
   from the database — that breaks the "database is the source of truth"
@@ -102,8 +102,8 @@ component:
   interactivity, hooks, or a browser-only API — prefer pushing the
   client boundary down to the smallest leaf component that needs it.
 - Confirm data fetching in Server Components uses direct `async`/`await`
-  against `src/lib/shows/` or `src/lib/db.ts` helpers rather than a
-  client-side `fetch` to an internal API route.
+  against `src/lib/shows/`, `src/lib/videos/` or `src/lib/db.ts` helpers
+  rather than a client-side `fetch` to an internal API route.
 - Server Components with fallible data fetches should degrade gracefully
   (empty array/fallback UI on error), not crash the page — see the
   `graceful degradation` pattern in AGENTS.md.

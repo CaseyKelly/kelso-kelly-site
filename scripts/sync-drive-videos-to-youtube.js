@@ -4,7 +4,7 @@
  * Uploads new videos from a Google Drive folder to YouTube, then inserts
  * the resulting title + URL as row 3 of the Google Sheet that feeds the
  * site's existing video sync (see src/lib/content-sync/), so new
- * uploads appear right after the pinned first video rather than at the bottom.
+ * uploads appear right after the Featured video rather than at the bottom.
  *
  * Intended to run on a schedule via GitHub Actions (see
  * .github/workflows/sync-drive-videos-to-youtube.yml) rather than as a
@@ -29,6 +29,7 @@
 
 const { google } = require('googleapis');
 const { neon } = require('@neondatabase/serverless');
+const { checkHeadings, HEADINGS_RANGE, titleAndLinkRange, VIDEOS_TAB } = require('../src/lib/videos/sheet-layout.ts');
 
 const REQUIRED_ENV_VARS = [
   'GOOGLE_SERVICE_ACCOUNT_EMAIL',
@@ -61,8 +62,7 @@ function stripExtension(fileName) {
   return fileName.replace(/\.[^/.]+$/, '');
 }
 
-const VIDEOS_SHEET_NAME = 'Videos';
-const NEW_VIDEO_ROW_INDEX = 2; // 0-indexed: row 3 (after the header row + pinned first video row)
+const NEW_VIDEO_ROW_INDEX = 2; // 0-indexed: row 3 (after the headings and the Featured video)
 
 async function getSheetId(sheets, spreadsheetId, sheetName) {
   const { data } = await sheets.spreadsheets.get({ spreadsheetId });
@@ -74,7 +74,7 @@ async function getSheetId(sheets, spreadsheetId, sheetName) {
 }
 
 // Inserts a new row at NEW_VIDEO_ROW_INDEX (row 3), pushing existing rows down,
-// so new uploads appear right after the pinned first video rather than at the bottom.
+// so new uploads appear right after the Featured video rather than at the bottom.
 async function insertVideoRow(sheets, spreadsheetId, sheetId, title, youtubeUrl) {
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
@@ -97,7 +97,7 @@ async function insertVideoRow(sheets, spreadsheetId, sheetId, title, youtubeUrl)
 
   await sheets.spreadsheets.values.update({
     spreadsheetId,
-    range: `${VIDEOS_SHEET_NAME}!A${NEW_VIDEO_ROW_INDEX + 1}:B${NEW_VIDEO_ROW_INDEX + 1}`,
+    range: titleAndLinkRange(NEW_VIDEO_ROW_INDEX + 1),
     valueInputOption: 'USER_ENTERED',
     requestBody: { values: [[title, youtubeUrl]] },
   });
@@ -170,7 +170,13 @@ async function main() {
   const files = data.files || [];
   console.log(`Found ${files.length} video file(s) in Drive folder`);
 
-  const videosSheetId = await getSheetId(sheets, process.env.GOOGLE_VIDEOS_SHEET_ID, VIDEOS_SHEET_NAME);
+  // Before uploading anything, so a changed sheet can't leave a video on YouTube with no row
+  const videosSheetId = await getSheetId(sheets, process.env.GOOGLE_VIDEOS_SHEET_ID, VIDEOS_TAB);
+  const { data: headings } = await sheets.spreadsheets.values.get({
+    spreadsheetId: process.env.GOOGLE_VIDEOS_SHEET_ID,
+    range: HEADINGS_RANGE,
+  });
+  checkHeadings(headings.values?.[0]);
 
   let uploadedCount = 0;
   let skippedCount = 0;

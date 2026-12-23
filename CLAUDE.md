@@ -82,16 +82,16 @@ The site uses a **webhook-based sync architecture** where Google services are th
 
 - **`'shows'`**: Google Calendar → `events` table (logged to `sync_log` as `calendar`). An event with no location gets one from `src/data/known-venues.ts` if its title names a Known venue
 - **`'photos'`**: Google Drive folder → optimized image in Vercel Blob → `photos` table
-- **`'videos'`**: Google Sheet → `videos` table
+- **`'videos'`**: Videos sheet → `videos` table, in the sheet's row order. If the headings aren't where `src/lib/videos/sheet-layout.ts` expects them, the run fails and nothing changes
 
 Every type follows the same rules, in `run.ts`:
 
 1. **Throttle**: a cron run is skipped if a run of that type completed in the last 5 minutes. Push and manual runs always go ahead.
 2. **List** the whole Source. If that fails, nothing is written or removed.
-3. **Write** each item. One that fails is reported and counted, the rest carry on, and the run fails at the end. A show with no start in Google Calendar fails this way, so the site keeps what it already had for it. New photos not started within the time budget (`budgetMs`, 45s by default) are deferred to the next run.
+3. **Write** each item. One that fails is reported and counted, the rest carry on, and the run fails at the end. A show with no start in Google Calendar fails this way, so the site keeps what it already had for it. A video whose row has no usable YouTube link fails too. If it was on the site, it is removed under rule 4 until the row is fixed. New photos not started within the time budget (`budgetMs`, 45s by default) are deferred to the next run.
 4. **Remove** what the Source no longer lists, unless the Removal guard holds it: 5 or more items and over 20% of what's stored, or an empty listing. A held removal doesn't fail the run. It is logged as `removals_held`, reported to Sentry on every run, and emailed when the previous run wasn't holding any. To apply it, `POST` to the sync route with `?release-held-removals=true`.
 
-When runs of a type start failing, whether one item failed or the whole run, content sync sends a `sync_failed` alert email that lists what failed and why. It sends one email per spell of failures: `store.lastRun()` checks whether the previous run in `sync_log` failed and was emailed about. A failed run's `sync_log` message ends in `(failure emailed)` once that email has gone out. Without it, the next failed run sends one. If the database is down none of that can be checked, so every failed run sends an email. Every failure also goes to Sentry.
+When runs of a type start failing, whether one item failed or the whole run, content sync sends a `sync_failed` alert email that lists what failed and why. It sends one email per spell of failures, plus one if failing items turn into the whole run failing: `store.lastRun()` checks whether the previous run in `sync_log` failed and was emailed about. A failed run's `sync_log` message ends in `(failure emailed)`, or `(whole run failure emailed)`, once that email has gone out. Without it, the next failed run sends one. If the database is down none of that can be checked, so every failed run sends an email. Every failure also goes to Sentry.
 
 `run()` never rejects. It returns a `SyncResult` (`success`, `outcome`, `message`, `details`). `request.trigger` (`'webhook' | 'cron' | 'manual'`) is written to `sync_log.triggered_by`; the sync routes' GET handlers use `syncTriggerFor(request)` (`'cron'` for `user-agent: vercel-cron`).
 
@@ -124,6 +124,8 @@ This pattern:
 - **Previews don't migrate**, because they use the live database. Neither does an unmerged branch promoted to production. Code in a PR has to cope with its migration not being there yet, or its preview will show errors.
 
 **Shows**: `src/lib/shows/` reads the `events` table for the pages, not `db.ts`. Its `Show` has every date and time already worked out in Mountain Time, so pages never parse `date` or `time` themselves. A timed show with no usable end time (`events.ends_at`) shows only its start, and the countdown and calendar links assume it lasts three hours. `getUpcomingShows()` and `getPastShows()` split on the Mountain Time date and sort by start time. Client code imports `@/lib/shows/countdown`, because the index loads the database driver.
+
+**Videos**: `src/lib/videos/` reads the `videos` table for the pages, not `db.ts`, and gives each `Video` its YouTube ID. `youtubeVideoId()` is the only code that reads a YouTube link. The sheet's first video is the Featured video. `sheet-layout.ts` says where the sheet's columns are, for both the sync and the upload script. The script runs in plain Node, so that file can't import anything. The sheet's Category and Order columns aren't used, and neither are `videos.category` and `videos.thumbnail_url`.
 
 **Type safety**: Database results are typed using interfaces like `DbEvent`, `DbPhoto`, `DbVideo` defined in `src/lib/db.ts`.
 
@@ -326,6 +328,7 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 - `src/lib/webhook-channels/` - Google webhook channel lifecycle: reconcile, verify, status
 - `src/lib/push-receiver/` - Handles Google's push notifications: check, record, start the work, answer
 - `src/lib/shows/` - Shows for the pages: queries, Mountain Time dates, start times and end times, calendar and directions links, countdown
+- `src/lib/videos/` - Videos for the pages, the YouTube link reader, and the layout of the Videos sheet
 - `src/components/ui/Reveal.tsx` - Scroll-in reveal; only hides content that starts below the fold, after hydration, and skips reduced motion
 - `src/lib/route-access.ts` - `denyUnlessAuthorized()`: the bearer-secret check for the sync, cron, webhook admin and revalidate routes
 - `src/lib/report-error.ts` - `reportError()`: sends a caught error to Sentry with an `area` tag

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 
 // Image moves at half the scroll speed; keep in sync with .hero-parallax in globals.css
@@ -13,17 +13,6 @@ interface ParallaxHeroImageProps {
 
 export function ParallaxHeroImage({ src, alt }: ParallaxHeroImageProps) {
   const imageRef = useRef<HTMLDivElement>(null);
-  const [objectPosition, setObjectPosition] = useState('center 27%');
-
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const update = (e: MediaQueryList | MediaQueryListEvent) => {
-      setObjectPosition(e.matches ? 'center 27%' : 'center 60%');
-    };
-    update(mq);
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
 
   useEffect(() => {
     // Browsers with scroll-driven animations run the parallax from CSS
@@ -73,11 +62,12 @@ export function ParallaxHeroImage({ src, alt }: ParallaxHeroImageProps) {
           src={src}
           alt={alt}
           fill
-          className="object-cover hero-image"
-          style={{ objectPosition }}
-          sizes="100vw"
+          // Keeps his whole head in frame, and on phones moves his face right of the name.
+          className="object-cover object-[27%_10%] lg:object-[50%_10%] hero-image"
+          // Drawn wider than the screen: up to 1.15x zoom, and on phones it fills 120% of the 90vh hero.
+          sizes="max(115vw, 100vh)"
           priority
-          quality={75}
+          quality={85}
         />
       </div>
       {/* Dark overlay for text readability */}

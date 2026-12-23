@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['sharp', 'heic-convert'],
   images: {
     formats: ['image/avif', 'image/webp'],
+    // 75 is the default; 85 is for the full-screen hero photo.
+    qualities: [75, 85],
     remotePatterns: [
       {
         protocol: 'https',

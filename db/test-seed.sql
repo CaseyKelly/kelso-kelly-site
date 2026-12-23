@@ -9,6 +9,12 @@ INSERT INTO events (google_event_id, title, date, time, venue, address, descript
   ('e2e-event-past-1', 'New Year Show', CURRENT_DATE - INTERVAL '14 days', '9:00 PM', 'The Aggie Theatre', '204 S College Ave, Fort Collins, CO', NULL, NULL)
 ON CONFLICT (google_event_id) DO NOTHING;
 
+-- Enough older shows that the schedule page has to hide some behind "Show more past shows".
+INSERT INTO events (google_event_id, title, date, time)
+SELECT 'e2e-event-older-' || n, 'Older Show ' || n, CURRENT_DATE - 30 * n, '7:00 PM'
+FROM generate_series(1, 6) AS n
+ON CONFLICT (google_event_id) DO NOTHING;
+
 INSERT INTO photos (google_drive_id, title, category, alt_text, optimized_url, width, height, order_index) VALUES
   ('e2e-photo-1', 'Live Performance', 'performance', 'Kelso performing live on stage', 'https://placehold.co/800x600/png', 800, 600, 0),
   ('e2e-photo-2', 'Backstage', 'backstage', 'Backstage before a show', 'https://placehold.co/800x600/png', 800, 600, 1)

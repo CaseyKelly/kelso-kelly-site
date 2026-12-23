@@ -110,12 +110,11 @@ export async function getUpcomingEvents(): Promise<DbEvent[]> {
   return result as DbEvent[];
 }
 
-export async function getPastEvents(limit = 5): Promise<DbEvent[]> {
+export async function getPastEvents(): Promise<DbEvent[]> {
   const result = await sql`
     SELECT * FROM events 
     WHERE date < ${mountainDateKey()}::date
     ORDER BY date DESC
-    LIMIT ${limit}
   `;
   return result as DbEvent[];
 }

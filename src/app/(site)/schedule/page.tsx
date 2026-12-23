@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { JsonLd } from '@/components/JsonLd';
 import { EventActions } from '@/components/EventActions';
+import { ShowMoreList } from '@/components/ShowMoreList';
 import { Reveal } from '@/components/ui/Reveal';
 import { getUpcomingEvents, getPastEvents, DbEvent } from '@/lib/db';
 import { formatDate } from '@/lib/utils';
@@ -90,7 +91,7 @@ export default async function SchedulePage() {
   let pastEvents: DbEvent[] = [];
 
   try {
-    const [upcoming, past] = await Promise.all([getUpcomingEvents(), getPastEvents(5)]);
+    const [upcoming, past] = await Promise.all([getUpcomingEvents(), getPastEvents()]);
     upcomingEvents = upcoming;
     pastEvents = past;
   } catch (error) {
@@ -162,13 +163,13 @@ export default async function SchedulePage() {
         {pastEvents.length > 0 && (
           <div className="mt-16">
             <h2 className="font-display text-2xl font-bold text-white mb-8">Past Shows</h2>
-            <div className="space-y-4">
+            <ShowMoreList initialCount={5} step={10} buttonLabel="Show more past shows">
               {pastEvents.map((event: DbEvent) => (
                 <Reveal key={event.id}>
                   <EventCard event={event} isPast />
                 </Reveal>
               ))}
-            </div>
+            </ShowMoreList>
           </div>
         )}
       </div>

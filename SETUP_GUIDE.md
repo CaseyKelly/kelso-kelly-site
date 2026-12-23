@@ -210,13 +210,9 @@ Example row:
 3. Copy the **Postgres connection string**
 4. Save this for environment variables
 
-### 5.3 Run Database Migration
+### 5.3 Database Tables
 
-1. In the Neon dashboard, click "SQL Editor"
-2. Copy the contents of `/db/schema.sql` from this project
-3. Paste into the SQL Editor
-4. Click "Run"
-5. Verify all tables were created (events, photos, videos, sync_log, webhook_channels)
+There's nothing to run. The first production deploy creates the tables from `db/migrations/`, and later deploys apply any new files there.
 
 ---
 

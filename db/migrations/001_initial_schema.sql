@@ -1,5 +1,7 @@
--- Kelso Kelly Music Database Schema
--- For use with Neon Postgres
+-- The whole schema as it was when migrations started running on deploy.
+-- The live database already had it, so this only creates what is missing.
+-- One name differs there: the unique constraint on videos.youtube_url is
+-- videos_youtube_url_unique, not videos_youtube_url_key.
 
 -- Events table
 CREATE TABLE IF NOT EXISTS events (
@@ -82,7 +84,7 @@ CREATE TABLE IF NOT EXISTS webhook_channels (
 );
 
 ALTER TABLE webhook_channels ADD COLUMN IF NOT EXISTS folder_id VARCHAR(255);
--- Which Watch target the channel serves: calendar ID or Drive folder ID (see db/migrations/003)
+-- Which Watch target the channel serves: calendar ID or Drive folder ID
 ALTER TABLE webhook_channels ADD COLUMN IF NOT EXISTS resource_key VARCHAR(255);
 
 CREATE INDEX IF NOT EXISTS idx_webhook_channels_expiration ON webhook_channels(expiration);

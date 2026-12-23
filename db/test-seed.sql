@@ -1,5 +1,5 @@
 -- Fixture data for Playwright E2E tests. Applied to a disposable test
--- Postgres (see scripts/e2e-server.js) after db/schema.sql. Dates are
+-- Postgres (see scripts/e2e-server.js) after db/migrations. Dates are
 -- relative to CURRENT_DATE so events stay upcoming/past regardless of when
 -- the suite runs.
 

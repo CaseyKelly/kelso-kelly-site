@@ -41,8 +41,8 @@ npm run test:e2e         # Playwright E2E against a production build
 ```
 
 - **Unit tests** (`*.test.ts(x)`) live next to their source. They run in the Node environment by default; component tests opt into jsdom with a `// @vitest-environment jsdom` docblock. Run one file with `npm test -- path/to/file.test.ts`.
-- **Integration tests** (`*.integration.test.ts`, `vitest.integration.config.ts`) run the real SQL (`src/lib/db.ts` and the modules' `store.ts` files) against Postgres. They need `TEST_DATABASE_URL` (defaults to `postgresql://postgres:postgres@localhost:5432/postgres`, e.g. `docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:18`). Global setup applies `db/schema.sql`, truncates the app tables, and starts `scripts/neon-http-bridge.js`, which speaks Neon's `/sql` HTTP protocol over `pg` so the Neon driver works against plain Postgres. Files run serially because they share one schema.
-- **E2E tests** (`e2e/*.spec.ts`) need the same Postgres. Playwright's `webServer` runs `scripts/e2e-server.js`, which seeds the DB from `db/schema.sql` + `db/test-seed.sql`, starts the bridge, then runs `next build` and `next start` on port 3000 (so a run takes a few minutes). In a sandbox with a preinstalled Chromium, set `PW_CHROMIUM_PATH` to its executable instead of running `npx playwright install`.
+- **Integration tests** (`*.integration.test.ts`, `vitest.integration.config.ts`) run the real SQL (`src/lib/db.ts` and the modules' `store.ts` files) against Postgres. They need `TEST_DATABASE_URL` (defaults to `postgresql://postgres:postgres@localhost:5432/postgres`, e.g. `docker run --rm -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:18`). Global setup applies `db/migrations/`, truncates the app tables, and starts `scripts/neon-http-bridge.js`, which speaks Neon's `/sql` HTTP protocol over `pg` so the Neon driver works against plain Postgres. Files run serially because they share one schema.
+- **E2E tests** (`e2e/*.spec.ts`) need the same Postgres. Playwright's `webServer` runs `scripts/e2e-server.js`, which seeds the DB from `db/migrations/` + `db/test-seed.sql`, starts the bridge, then runs `next build` and `next start` on port 3000 (so a run takes a few minutes). In a sandbox with a preinstalled Chromium, set `PW_CHROMIUM_PATH` to its executable instead of running `npx playwright install`.
 
 ### Before you push
 
@@ -115,6 +115,13 @@ This pattern:
 - Returns `'created'` if row was inserted
 - Returns `'updated'` if row was modified
 - Returns `'unchanged'` if data hasn't changed (skips the UPDATE, preventing unnecessary `updated_at` changes)
+
+**Migrations**: `db/migrations/*.sql` is the only definition of the schema. To change it, add a file with the next number (`002_add_something.sql`). Merging to `main` applies it: Vercel's `buildCommand` runs `scripts/migrate.js` before `next build`, and `schema_migrations` records which files a database has had. If one fails, none are applied, the build fails and the live site stays up. The integration and E2E tests build their databases from the same files.
+
+- **Only add.** The live code keeps running against the new schema until the build finishes, or for longer if the build fails or is rolled back. Add tables and nullable or defaulted columns. Drop or rename something in a later PR, once no live code uses it.
+- **Never edit or renumber a merged file.** Databases that have already had it won't run it again.
+- **No `BEGIN`, `COMMIT` or `CREATE INDEX CONCURRENTLY`.** All pending files run in one transaction.
+- **Previews don't migrate**, because they use the live database. Neither does an unmerged branch promoted to production. Code in a PR has to cope with its migration not being there yet, or its preview will show errors.
 
 **Type safety**: Database results are typed using interfaces like `DbEvent`, `DbPhoto`, `DbVideo` defined in `src/lib/db.ts`.
 
@@ -324,7 +331,8 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 - `src/lib/github-actions.ts` - Triggers the YouTube sync GitHub Actions workflow via `workflow_dispatch`
 - `src/instrumentation.ts` / `src/instrumentation-client.ts` / `sentry.server.config.ts` / `sentry.edge.config.ts` - Sentry error monitoring init for server, edge, and browser runtimes
 - `src/app/global-error.tsx` - Catches React rendering errors in the root layout and reports them to Sentry
-- `db/schema.sql` - PostgreSQL database schema
+- `db/migrations/` - PostgreSQL database schema, as migrations
+- `scripts/migrate.js` - Applies new migrations, run by the Vercel production build
 - `scripts/sync-drive-videos-to-youtube.js` - Uploads new Drive videos to YouTube, appends to the Videos sheet (run via GitHub Actions, not Vercel)
 - `scripts/get-youtube-refresh-token.js` - One-time local script to obtain the YouTube OAuth refresh token
 

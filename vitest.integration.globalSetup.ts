@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { Pool } from 'pg';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { createNeonHttpBridge } = require('./scripts/neon-http-bridge.js');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { NEON_BRIDGE_PORT } = require('./scripts/neon-bridge-port.js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { migrate } = require('./scripts/migrate.js');
 
 // Real Postgres to run the integration suite against. Defaults to the
 // standard `postgres:16` service-container credentials used in CI (see
@@ -27,8 +27,7 @@ export default async function setup() {
   const pool = new Pool({ connectionString: TEST_DATABASE_URL });
 
   try {
-    const schema = readFileSync(resolve(__dirname, 'db/schema.sql'), 'utf8');
-    await pool.query(schema);
+    await migrate(TEST_DATABASE_URL);
     await pool.query(`TRUNCATE ${APP_TABLES.join(', ')} RESTART IDENTITY CASCADE`);
   } catch (err) {
     await pool.end();

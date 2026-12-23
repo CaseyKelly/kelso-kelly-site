@@ -106,7 +106,7 @@ WEBHOOK_SETUP_SECRET=...
 Events are stored and displayed in **Mountain Time (America/Denver)**. The `formatTime()` function in `src/lib/google-calendar.ts` converts from Google's GMT/UTC timestamps to local time.
 
 ### Database Schema
-See `db/schema.sql` for the complete schema. Key tables:
+`db/migrations/` holds the schema. Merging a new file there applies it to the live database. Key tables:
 - `events` - Calendar events with Google Calendar ID
 - `photos` - Optimized photos with Google Drive ID
 - `videos` - YouTube videos from Google Sheets

@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
  * Reconcile webhook channels now: create any missing ones, renew any close to
  * expiry, retire stale ones. Safe to call repeatedly; it only fills gaps. The
  * 12-hourly reconcile cron does the same, so this is only needed to skip the
- * wait (e.g. right after deploying migration 003, or adding a folder env var).
+ * wait (e.g. right after adding a folder env var).
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const denied = denyUnlessAuthorized(request, 'WEBHOOK_SETUP_SECRET');

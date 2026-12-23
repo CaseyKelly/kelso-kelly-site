@@ -101,6 +101,13 @@ describe('POST /api/contact', () => {
     expect(json.message).toBe('Failed to send message');
   });
 
+  it('returns 500 when Resend returns an error instead of throwing', async () => {
+    mockSend.mockResolvedValue({ data: null, error: { name: 'invalid_api_key', message: 'API key is invalid' } });
+    const response = await POST(makeRequest(validBody));
+    expect(response.status).toBe(500);
+    expect((await response.json()).success).toBe(false);
+  });
+
   it('omits the event type from the subject when not provided', async () => {
     await POST(makeRequest({ ...validBody, eventType: '' }));
     const sentEmail = mockSend.mock.calls[0][0];
@@ -130,6 +137,18 @@ describe('POST /api/contact', () => {
   it('strips line breaks from the subject line', async () => {
     await POST(makeRequest({ ...validBody, name: 'Jane\r\nBcc: x@example.com' }));
     expect(mockSend.mock.calls[0][0].subject).toBe('New Contact Form: Wedding - Jane Bcc: x@example.com');
+  });
+
+  it('marks suspected spam and removes its links, but still sends it', async () => {
+    const response = await POST(
+      makeRequest({ ...validBody, message: 'We offer SEO services, see https://spam.example/offer' })
+    );
+    expect(response.status).toBe(200);
+    const sentEmail = mockSend.mock.calls[0][0];
+    expect(sentEmail.subject).toBe('[Suspected spam] New Contact Form: Wedding - Jane Doe');
+    expect(sentEmail.text).toContain('Suspected spam: It mentions “SEO”');
+    expect(sentEmail.text).toContain('[link removed]');
+    expect(sentEmail.text).not.toContain('spam.example');
   });
 
   describe('spam protection', () => {

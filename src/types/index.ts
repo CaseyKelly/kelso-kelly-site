@@ -52,7 +52,6 @@ export interface SiteConfig {
   name: string;
   tagline: string;
   description: string;
-  email: string;
   genres: string[];
   socialLinks: {
     facebook?: string;

@@ -1,8 +1,9 @@
 import { Metadata } from 'next';
-import { Mail, MapPin, Music } from 'lucide-react';
+import { MapPin, Music } from 'lucide-react';
+import { ContactForm } from '@/components/ContactForm';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Card, CardContent } from '@/components/ui/Card';
-import { siteConfig } from '@/data/site-config';
+import { songs } from '@/data/songs';
 
 export const metadata: Metadata = {
   title: 'Book Kelso Kelly',
@@ -11,31 +12,32 @@ export const metadata: Metadata = {
   alternates: { canonical: '/contact' },
 };
 
-export default function ContactPage() {
+interface ContactPageProps {
+  searchParams: Promise<{ song?: string | string[] }>;
+}
+
+export default async function ContactPage({ searchParams }: ContactPageProps): Promise<React.JSX.Element> {
+  // Set by the song list's "Request this song" link.
+  const { song: songNumber } = await searchParams;
+  const song = songs.find(({ number }) => String(number) === songNumber);
+
   return (
-    <div className="min-h-screen py-24">
+    <div className="min-h-screen py-16 md:py-24">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeader
           title="Get in Touch"
-          subtitle="Interested in booking Kelso for your event? Have questions? Send an email!"
+          subtitle="Interested in booking Kelso for your event? Tell him about it here."
         />
 
-        <div className="grid md:grid-cols-3 gap-8 mb-12">
-          <Card>
-            <CardContent className="p-6 text-center">
-              <div className="w-12 h-12 bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Mail className="h-6 w-6 text-amber-500" />
-              </div>
-              <h3 className="font-semibold text-white mb-2">Email</h3>
-              <a
-                href={`mailto:${siteConfig.email}`}
-                className="text-zinc-400 hover:text-amber-500 transition-colors text-sm break-all"
-              >
-                {siteConfig.email}
-              </a>
-            </CardContent>
-          </Card>
+        <Card>
+          <CardContent className="p-6 sm:p-8">
+            <ContactForm
+              defaultMessage={song && `I’d love to hear “${song.title}” (${song.artist}) at your next show!`}
+            />
+          </CardContent>
+        </Card>
 
+        <div className="mt-8 grid gap-4 md:grid-cols-2 md:gap-8">
           <Card>
             <CardContent className="p-6 text-center">
               <div className="w-12 h-12 bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -56,28 +58,6 @@ export default function ContactPage() {
             </CardContent>
           </Card>
         </div>
-
-        <Card>
-          <CardContent className="p-8 text-center">
-            <div className="max-w-2xl mx-auto">
-              <div className="w-20 h-20 bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Mail className="h-10 w-10 text-amber-500" />
-              </div>
-              <h2 className="font-display text-2xl font-bold italic text-white mb-4">Ready to Book?</h2>
-              <p className="text-zinc-400 mb-8">
-                Send an email to discuss your event, check availability, or ask any questions. Include details about
-                your event type, date, and location.
-              </p>
-              <a
-                href={`mailto:${siteConfig.email}`}
-                className="inline-flex items-center justify-center gap-2 px-8 py-3 text-lg font-medium rounded-lg bg-amber-500 text-zinc-950 hover:bg-amber-400 transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-zinc-950 focus:ring-amber-500"
-              >
-                <Mail className="h-5 w-5" />
-                Send Email
-              </a>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </div>
   );

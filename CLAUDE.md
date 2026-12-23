@@ -148,7 +148,7 @@ If the env var is unset, the route refuses every request and logs a warning. To 
 
 The push receivers (`webhook-calendar`, `webhook-drive`, `webhook-drive-videos`) each pass the request and their Watch target to `pushReceiver.receive()`; see "Push receivers" below.
 
-`/api/contact` drops bot submissions with a fake 200 (honeypot field `website` filled in, or `formElapsedMs` missing or under 3s; see `src/lib/contact-spam.ts`) and rate limits real ones to 5 per IP per hour via the `contact_rate_limits` table (one atomic upsert, fails open on DB errors).
+`/api/contact` drops bot submissions with a fake 200 (honeypot field `website` filled in, or `formElapsedMs` missing or under 3s; see `src/lib/contact-spam.ts`) and rate limits real ones to 5 per IP per hour via the `contact_rate_limits` table (one atomic upsert, fails open on DB errors). Messages that read like spam (`src/lib/suspected-spam.ts`: sales pitches, more than two links or link code, a link in the name, mostly non-Latin text) are still sent, with `[Suspected spam]` in the subject and their links removed, so a wrong guess can't lose a booking. Gmail filters match that prefix, so don't reword it.
 
 Code that catches its own errors (content sync runs, push receivers, the reconcile and sync-log cleanup crons, contact email) reports them with `reportError()` from `src/lib/report-error.ts`, which tags the Sentry issue with an `area` (a `ReportArea` union, so typos can't split tags). A content sync run reports each item that fails. Next.js never sees errors that are caught and turned into a JSON response, so without this call they would never reach Sentry. The server and edge Sentry configs also forward `console.warn`/`console.error` to Sentry Logs through `consoleLoggingIntegration`. Vercel keeps runtime logs for about a day, so this keeps webhook rejections and sync failures searchable for longer. Never `console.warn`/`console.error` contact form contents.
 
@@ -185,8 +185,8 @@ CRON_SECRET                       # Bearer token for the cron and sync routes
 WEBHOOK_SETUP_SECRET              # Bearer token for /api/webhooks/{setup,status,cleanup}
 REVALIDATE_SECRET                 # Bearer token for /api/revalidate
 RESEND_API_KEY                    # Resend API key for emails
-RESEND_FROM_EMAIL                 # Sender email address
-CONTACT_EMAIL                     # Recipient for contact form
+RESEND_FROM_EMAIL                 # Sender address, on a domain verified in Resend. onboarding@resend.dev only delivers to the Resend account's owner
+CONTACT_EMAIL                     # Who gets contact form messages: Casey, who forwards the real ones to Kelso
 SENTRY_DSN                        # Sentry DSN, server/edge runtimes (org: caseykelly, project: sentry-casey-kelly)
 NEXT_PUBLIC_SENTRY_DSN            # Same Sentry DSN, exposed to the browser bundle
 SITE_URL                          # Optional: public base URL Google sends webhook notifications to (defaults to https://kelso-kelly-site.vercel.app)

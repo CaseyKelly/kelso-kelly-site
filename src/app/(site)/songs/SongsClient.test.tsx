@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Song } from '@/types';
-import SongsClient, { requestHref } from './SongsClient';
+import SongsClient from './SongsClient';
 
 const songs: Song[] = [
   {
@@ -69,7 +69,7 @@ describe('SongsClient', () => {
     expect(within(jukebox).getByText('Give Me Just A Little More Time')).toBeInTheDocument();
     expect(within(jukebox).getByRole('link', { name: /request this song/i })).toHaveAttribute(
       'href',
-      requestHref(songs[0])
+      '/contact?song=1'
     );
     vi.restoreAllMocks();
   });

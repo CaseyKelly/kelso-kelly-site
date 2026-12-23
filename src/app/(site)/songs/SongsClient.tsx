@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Disc3, Mail, Music, Search, Shuffle } from 'lucide-react';
-import { siteConfig } from '@/data/site-config';
 import { cn } from '@/lib/utils';
 import type { Song, SongCategory, SongDecade } from '@/types';
 
@@ -69,12 +69,6 @@ function countBy<K extends string>(songs: Song[], order: K[], keyOf: (song: Song
 
 const bySetOrder = (a: Song, b: Song): number => a.number - b.number;
 const byTitle = (a: Song, b: Song): number => a.title.localeCompare(b.title);
-
-export function requestHref(song: Song): string {
-  const subject = `Song request: ${song.title}`;
-  const body = `Hi Kelso,\n\nI'd love to hear "${song.title}" (${song.artist}) at your next show!\n`;
-  return `mailto:${siteConfig.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
 
 function CategoryTag({ category }: { category: SongCategory }): React.JSX.Element {
   return (
@@ -232,13 +226,13 @@ function Jukebox({ songs }: { songs: Song[] }): React.JSX.Element {
           {pick ? 'Spin again' : 'Spin the jukebox'}
         </button>
         {pick && (
-          <a
-            href={requestHref(pick)}
+          <Link
+            href={`/contact?song=${pick.number}`}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-amber-500/40 px-5 py-2.5 text-sm font-semibold text-amber-400 transition-colors hover:bg-amber-500/10"
           >
             <Mail className="h-4 w-4" />
             Request this song
-          </a>
+          </Link>
         )}
       </div>
     </section>

@@ -1,21 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
+import { toCountdownShow } from '@/lib/shows/countdown';
+import { testShow } from '@/lib/shows/test-show';
 import { NextShowCountdown } from './NextShowCountdown';
-import { toCountdownShow } from '@/lib/next-show';
 
-const show = (id: number, date: string, title = `Show ${id}`) =>
-  toCountdownShow({
-    id,
-    google_event_id: `g${id}`,
-    title,
-    date,
-    time: '7:00 PM',
-    venue: 'The Whiskey Barrel',
-    address: null,
-    description: null,
-    ticket_url: null,
-  });
+const show = (id: number, date: string, title = `Show ${id}`) => toCountdownShow(testShow({ id, date, title }));
 
 afterEach(() => {
   vi.useRealTimers();

@@ -1,24 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { EventActions } from './EventActions';
-import type { ShowLike } from '@/lib/event-links';
+import { testShow } from '@/lib/shows/test-show';
+import { ShowActions } from './ShowActions';
 
-const event: ShowLike = {
-  id: 3,
-  google_event_id: 'g3',
-  title: 'Live at The Whiskey Barrel',
-  date: '2026-12-05',
-  time: '7:00 PM',
-  venue: 'The Whiskey Barrel',
-  address: '123 Main St, Fort Collins, CO',
-  description: null,
-  ticket_url: null,
-};
-
-describe('EventActions', () => {
+describe('ShowActions', () => {
   it('offers Google Calendar, an .ics download, and directions', () => {
-    render(<EventActions event={event} />);
+    render(<ShowActions show={testShow({ id: 3 })} />);
 
     expect(screen.getByText('Add to calendar')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Google Calendar' }).getAttribute('href')).toMatch(
@@ -34,7 +22,7 @@ describe('EventActions', () => {
   });
 
   it('leaves out directions when the show has no location', () => {
-    render(<EventActions event={{ ...event, venue: null, address: null }} />);
+    render(<ShowActions show={testShow({ venue: null, address: null })} />);
     expect(screen.queryByRole('link', { name: 'Directions' })).not.toBeInTheDocument();
   });
 });

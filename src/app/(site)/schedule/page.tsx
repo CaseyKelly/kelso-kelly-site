@@ -4,11 +4,10 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { buttonClasses } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { JsonLd } from '@/components/JsonLd';
-import { EventActions } from '@/components/EventActions';
+import { ShowActions } from '@/components/ShowActions';
 import { ShowMoreList } from '@/components/ShowMoreList';
 import { Reveal } from '@/components/ui/Reveal';
-import { getUpcomingEvents, getPastEvents, DbEvent } from '@/lib/db';
-import { formatDate } from '@/lib/utils';
+import { getPastShows, getUpcomingShows, type Show } from '@/lib/shows';
 
 export const revalidate = 3600;
 
@@ -19,16 +18,8 @@ export const metadata: Metadata = {
   alternates: { canonical: '/schedule' },
 };
 
-function parseEventDate(dateStr: string): { month: string; day: string } {
-  const date = new Date(dateStr);
-  return {
-    month: date.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
-    day: String(date.getDate()),
-  };
-}
-
-function EventCard({ event, isPast = false }: { event: DbEvent; isPast?: boolean }) {
-  const { month, day } = parseEventDate(event.date);
+function ShowCard({ show, isPast = false }: { show: Show; isPast?: boolean }) {
+  const { month, day } = show.dateLabels;
   return (
     <Card hover={!isPast} className={isPast ? 'opacity-50' : ''}>
       <CardContent className="p-0 flex overflow-hidden">
@@ -40,40 +31,40 @@ function EventCard({ event, isPast = false }: { event: DbEvent; isPast?: boolean
 
         {/* Content */}
         <div className="p-5 flex-1 min-w-0">
-          <h3 className="text-lg font-semibold text-white mb-2 leading-snug">{event.title}</h3>
+          <h3 className="text-lg font-semibold text-white mb-2 leading-snug">{show.title}</h3>
 
           <div className="space-y-1.5 mb-3">
             <div className="flex items-center gap-2 text-zinc-400 text-sm">
               <Calendar className="h-3.5 w-3.5 flex-shrink-0 text-amber-500/70" />
-              <span>{formatDate(event.date)}</span>
+              <span>{show.dateLabels.long}</span>
             </div>
 
-            {event.venue && (
+            {show.venue && (
               <div className="flex items-start gap-2 text-zinc-400">
                 <MapPin className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-amber-500/70" />
                 <div>
-                  <span className="text-sm font-medium text-zinc-300">{event.venue}</span>
-                  {event.address && <p className="text-sm">{event.address}</p>}
+                  <span className="text-sm font-medium text-zinc-300">{show.venue}</span>
+                  {show.address && <p className="text-sm">{show.address}</p>}
                 </div>
               </div>
             )}
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            {event.time && event.time.toLowerCase() !== 'all day' && (
+            {show.timeLabel && (
               <span className="inline-block text-[11px] font-medium tracking-wide text-amber-500 bg-amber-500/10 rounded px-2 py-0.5">
-                {event.time}
+                {show.timeLabel}
               </span>
             )}
-            {event.description && <p className="text-zinc-500 text-sm">{event.description}</p>}
+            {show.description && <p className="text-zinc-500 text-sm">{show.description}</p>}
           </div>
 
-          {!isPast && <EventActions event={event} className="mt-3" />}
+          {!isPast && <ShowActions show={show} className="mt-3" />}
 
-          {event.ticket_url && !isPast && (
+          {show.ticketUrl && !isPast && (
             <div className="mt-3">
               <a
-                href={event.ticket_url}
+                href={show.ticketUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={buttonClasses({ size: 'sm', className: 'gap-2' })}
@@ -90,39 +81,39 @@ function EventCard({ event, isPast = false }: { event: DbEvent; isPast?: boolean
 }
 
 export default async function SchedulePage() {
-  let upcomingEvents: DbEvent[] = [];
-  let pastEvents: DbEvent[] = [];
+  let upcomingShows: Show[] = [];
+  let pastShows: Show[] = [];
 
   try {
-    const [upcoming, past] = await Promise.all([getUpcomingEvents(), getPastEvents()]);
-    upcomingEvents = upcoming;
-    pastEvents = past;
+    const [upcoming, past] = await Promise.all([getUpcomingShows(), getPastShows()]);
+    upcomingShows = upcoming;
+    pastShows = past;
   } catch (error) {
-    console.warn('Unable to fetch events:', error);
+    console.warn('Unable to fetch shows:', error);
   }
 
-  const eventSchema =
-    upcomingEvents.length > 0
+  const showsSchema =
+    upcomingShows.length > 0
       ? {
           '@context': 'https://schema.org',
           '@type': 'ItemList',
-          itemListElement: upcomingEvents.map((event: DbEvent, index: number) => ({
+          itemListElement: upcomingShows.map((show: Show, index: number) => ({
             '@type': 'ListItem',
             position: index + 1,
             item: {
               '@type': 'MusicEvent',
-              name: event.title,
-              startDate: event.date,
+              name: show.title,
+              startDate: show.isoStart,
               performer: {
                 '@type': 'MusicGroup',
                 name: 'Kelso Kelly',
                 url: 'https://www.kelsokellymusic.com',
               },
-              location: event.venue
+              location: show.venue
                 ? {
                     '@type': 'Place',
-                    name: event.venue,
-                    address: event.address || 'Northern Colorado',
+                    name: show.venue,
+                    address: show.address || 'Northern Colorado',
                   }
                 : {
                     '@type': 'Place',
@@ -132,8 +123,8 @@ export default async function SchedulePage() {
                       addressCountry: 'US',
                     },
                   },
-              url: event.ticket_url || 'https://www.kelsokellymusic.com/schedule',
-              ...(event.description && { description: event.description }),
+              url: show.ticketUrl || 'https://www.kelsokellymusic.com/schedule',
+              ...(show.description && { description: show.description }),
             },
           })),
         }
@@ -141,16 +132,16 @@ export default async function SchedulePage() {
 
   return (
     <div className="min-h-screen py-24">
-      {eventSchema && <JsonLd data={eventSchema} />}
+      {showsSchema && <JsonLd data={showsSchema} />}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeader title="Upcoming Shows" subtitle="Catch Kelso live at venues across Northern Colorado" />
 
-        {upcomingEvents.length > 0 ? (
+        {upcomingShows.length > 0 ? (
           <div className="space-y-4">
-            {upcomingEvents.map((event: DbEvent, index: number) => (
-              <Reveal key={event.id} delay={Math.min(index, 4) * 80}>
-                <div id={`show-${event.id}`} className="scroll-mt-24">
-                  <EventCard event={event} />
+            {upcomingShows.map((show: Show, index: number) => (
+              <Reveal key={show.id} delay={Math.min(index, 4) * 80}>
+                <div id={`show-${show.id}`} className="scroll-mt-24">
+                  <ShowCard show={show} />
                 </div>
               </Reveal>
             ))}
@@ -163,13 +154,13 @@ export default async function SchedulePage() {
           </div>
         )}
 
-        {pastEvents.length > 0 && (
+        {pastShows.length > 0 && (
           <div className="mt-16">
             <h2 className="font-display text-2xl font-bold text-white mb-8">Past Shows</h2>
             <ShowMoreList initialCount={5} step={10} buttonLabel="Show more past shows">
-              {pastEvents.map((event: DbEvent) => (
-                <Reveal key={event.id}>
-                  <EventCard event={event} isPast />
+              {pastShows.map((show: Show) => (
+                <Reveal key={show.id}>
+                  <ShowCard show={show} isPast />
                 </Reveal>
               ))}
             </ShowMoreList>

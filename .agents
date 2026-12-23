@@ -103,7 +103,7 @@ WEBHOOK_SETUP_SECRET=...
 ## Important Implementation Details
 
 ### Timezone Handling
-Events are stored and displayed in **Mountain Time (America/Denver)**. The `formatTime()` function in `src/lib/google-calendar.ts` converts from Google's GMT/UTC timestamps to local time.
+Shows are stored and displayed in **Mountain Time (America/Denver)**. `src/lib/shows/mountain-time.ts` converts Google's start times to it and reads the stored ones back.
 
 ### Database Schema
 `db/migrations/` holds the schema. Merging a new file there applies it to the live database. Key tables:

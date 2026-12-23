@@ -1,25 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { countdownState, pickCurrentShow, toCountdownShow, type CountdownShow } from './next-show';
-import type { ShowLike } from './event-links';
-
-const base: ShowLike = {
-  id: 1,
-  google_event_id: 'g1',
-  title: 'Live at The Whiskey Barrel',
-  date: '2026-12-05',
-  time: '7:00 PM',
-  venue: 'The Whiskey Barrel',
-  address: null,
-  description: null,
-  ticket_url: null,
-};
+import { countdownState, pickCurrentShow, toCountdownShow, type CountdownShow } from './countdown';
+import { testShow } from './test-show';
 
 const ms = (iso: string): number => new Date(iso).getTime();
 
 describe('toCountdownShow', () => {
   it('captures the start, end and display labels', () => {
-    expect(toCountdownShow(base)).toEqual({
-      id: 1,
+    expect(toCountdownShow(testShow())).toEqual({
+      id: 42,
       title: 'Live at The Whiskey Barrel',
       venue: 'The Whiskey Barrel',
       startMs: ms('2026-12-06T02:00:00Z'),
@@ -31,13 +19,13 @@ describe('toCountdownShow', () => {
   });
 
   it('has no time label for an all-day show', () => {
-    expect(toCountdownShow({ ...base, time: 'All Day' }).timeLabel).toBeNull();
+    expect(toCountdownShow(testShow({ time: 'All Day' })).timeLabel).toBeNull();
   });
 });
 
 describe('pickCurrentShow', () => {
-  const first = toCountdownShow(base);
-  const second = toCountdownShow({ ...base, id: 2, date: '2026-12-12' });
+  const first = toCountdownShow(testShow({ id: 1 }));
+  const second = toCountdownShow(testShow({ id: 2, date: '2026-12-12' }));
 
   it('picks the earliest show that has not finished', () => {
     expect(pickCurrentShow([second, first], ms('2026-12-01T00:00:00Z'))?.id).toBe(1);
@@ -54,7 +42,7 @@ describe('pickCurrentShow', () => {
 });
 
 describe('countdownState', () => {
-  const show: CountdownShow = toCountdownShow(base); // 7 PM MST Dec 5 = 02:00Z Dec 6
+  const show: CountdownShow = toCountdownShow(testShow()); // 7 PM MST Dec 5 = 02:00Z Dec 6
 
   it('counts down days, hours, minutes and seconds', () => {
     expect(countdownState(show, ms('2026-12-02T23:58:55Z'))).toEqual({
@@ -84,7 +72,7 @@ describe('countdownState', () => {
   });
 
   it('is "today" all day for an all-day show', () => {
-    const allDay = toCountdownShow({ ...base, time: 'All Day' });
+    const allDay = toCountdownShow(testShow({ time: 'All Day' }));
     expect(countdownState(allDay, ms('2026-12-05T20:00:00Z')).phase).toBe('today');
   });
 });

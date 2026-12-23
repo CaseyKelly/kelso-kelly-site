@@ -26,6 +26,7 @@ export async function listShowKeys(): Promise<Set<string>> {
 }
 
 export async function upsertShow(show: ShowItem): Promise<WriteAction> {
+  if (!show.start) throw new Error('Google Calendar gives no usable start date for it');
   return writeAction(
     await sql`
     INSERT INTO events (
@@ -33,8 +34,8 @@ export async function upsertShow(show: ShowItem): Promise<WriteAction> {
     ) VALUES (
       ${show.key},
       ${show.title},
-      ${show.date},
-      ${show.time},
+      ${show.start.date},
+      ${show.start.time},
       ${show.venue ?? null},
       ${show.address ?? null},
       ${show.description ?? null},

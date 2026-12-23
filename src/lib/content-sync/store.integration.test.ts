@@ -10,8 +10,7 @@ beforeEach(async () => {
 const show: ShowItem = {
   key: 'evt-1',
   title: 'Live at The Aggie',
-  date: '2026-08-15',
-  time: '7:00 PM',
+  start: { date: '2026-08-15', time: '7:00 PM' },
   venue: 'The Aggie Theatre',
   address: '204 S College Ave',
   description: 'A great show',
@@ -53,8 +52,8 @@ describe('upsertShow', () => {
 
   it.each([
     { title: 'New' },
-    { date: '2026-08-16' },
-    { time: '8:00 PM' },
+    { start: { date: '2026-08-16', time: '7:00 PM' } },
+    { start: { date: '2026-08-15', time: '8:00 PM' } },
     { venue: undefined },
     { address: undefined },
     { description: undefined },

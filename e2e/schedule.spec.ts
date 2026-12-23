@@ -32,6 +32,16 @@ test.describe('Schedule page', () => {
     await expect(page.getByRole('link', { name: /Get Tickets/i }).first()).toBeVisible();
   });
 
+  test('tells search engines when each upcoming show starts in Mountain Time', async ({ page }) => {
+    await page.goto('/schedule');
+    const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+    const list = blocks.map((block) => JSON.parse(block)).find((data) => data['@type'] === 'ItemList');
+    expect(list.itemListElement[0].item).toMatchObject({
+      name: 'Live at The Whiskey Barrel',
+      startDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T19:00:00-0[67]:00$/),
+    });
+  });
+
   test('serves an upcoming show as a downloadable .ics file', async ({ page }) => {
     await page.goto('/schedule');
     await page.getByText('Add to calendar').first().click();

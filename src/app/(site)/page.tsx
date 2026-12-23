@@ -6,14 +6,14 @@ import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/Card';
 import { ParallaxHeroImage } from '@/components/ui/ParallaxHeroImage';
 import { JsonLd } from '@/components/JsonLd';
-import { EventActions } from '@/components/EventActions';
+import { ShowActions } from '@/components/ShowActions';
 import { NextShowCountdown } from '@/components/NextShowCountdown';
 import { Equalizer } from '@/components/ui/Equalizer';
 import { Reveal } from '@/components/ui/Reveal';
 import { SoundwaveDivider } from '@/components/ui/SoundwaveDivider';
 import { siteConfig } from '@/data/site-config';
-import { getUpcomingEvents, getVideos, DbEvent, DbVideo } from '@/lib/db';
-import { toCountdownShow } from '@/lib/next-show';
+import { getVideos, DbVideo } from '@/lib/db';
+import { getUpcomingShows, toCountdownShow, type Show } from '@/lib/shows';
 
 export const revalidate = 60;
 
@@ -44,30 +44,22 @@ function getYouTubeId(url: string): string | null {
   }
 }
 
-function parseEventDate(dateStr: string): { month: string; day: string } {
-  const date = new Date(dateStr);
-  return {
-    month: date.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
-    day: String(date.getDate()),
-  };
-}
-
 export default async function HomePage() {
-  let upcomingEvents: DbEvent[] = [];
+  let upcomingShows: Show[] = [];
   let videos: DbVideo[] = [];
   try {
-    upcomingEvents = await getUpcomingEvents();
+    upcomingShows = await getUpcomingShows();
   } catch (error) {
-    console.warn('Unable to fetch events:', error);
+    console.warn('Unable to fetch shows:', error);
   }
   try {
     videos = await getVideos();
   } catch (error) {
     console.warn('Unable to fetch videos:', error);
   }
-  const displayEvents = upcomingEvents.slice(0, 3);
+  const displayShows = upcomingShows.slice(0, 3);
   // A few, so the countdown can roll on to the next show once one finishes.
-  const countdownShows = upcomingEvents.slice(0, 5).map(toCountdownShow);
+  const countdownShows = upcomingShows.slice(0, 5).map(toCountdownShow);
   const featuredVideo = videos.length > 0 ? videos[0] : null;
 
   const personSchema = {
@@ -226,10 +218,10 @@ export default async function HomePage() {
           </Reveal>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {displayEvents.map((event: DbEvent, index: number) => {
-              const { month, day } = parseEventDate(event.date);
+            {displayShows.map((show: Show, index: number) => {
+              const { month, day } = show.dateLabels;
               return (
-                <Reveal key={event.id} delay={index * 120}>
+                <Reveal key={show.id} delay={index * 120}>
                   <Card hover className="h-full">
                     <CardContent className="p-0 flex h-full overflow-hidden">
                       <div className="bg-amber-500/10 border-r border-amber-500/15 px-4 py-5 flex flex-col items-center justify-center min-w-[64px] shrink-0">
@@ -239,22 +231,22 @@ export default async function HomePage() {
                         <span className="font-display text-3xl font-black text-white leading-none">{day}</span>
                       </div>
                       <div className="p-5 min-w-0 flex-1">
-                        <h3 className="text-base font-semibold text-white mb-2 leading-snug">{event.title}</h3>
-                        {event.venue && (
+                        <h3 className="text-base font-semibold text-white mb-2 leading-snug">{show.title}</h3>
+                        {show.venue && (
                           <div className="flex items-start gap-1.5 text-zinc-400 mb-2">
                             <MapPin className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-amber-500/70" />
                             <div className="text-sm">
-                              <span className="font-medium text-zinc-300">{event.venue}</span>
-                              {event.address && <p>{event.address}</p>}
+                              <span className="font-medium text-zinc-300">{show.venue}</span>
+                              {show.address && <p>{show.address}</p>}
                             </div>
                           </div>
                         )}
-                        {event.time && event.time.toLowerCase() !== 'all day' && (
+                        {show.timeLabel && (
                           <span className="inline-block text-[11px] font-medium tracking-wide text-amber-500 bg-amber-500/10 rounded px-2 py-0.5">
-                            {event.time}
+                            {show.timeLabel}
                           </span>
                         )}
-                        <EventActions event={event} className="mt-3" />
+                        <ShowActions show={show} className="mt-3" />
                       </div>
                     </CardContent>
                   </Card>

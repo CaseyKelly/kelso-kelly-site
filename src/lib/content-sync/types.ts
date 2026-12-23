@@ -1,4 +1,5 @@
 import type { DbVideo, SyncTrigger } from '@/lib/db';
+import type { StoredStart } from '@/lib/shows/mountain-time';
 
 export type ContentType = 'shows' | 'photos' | 'videos';
 
@@ -9,10 +10,8 @@ export interface SourceItem {
 }
 
 export interface ShowItem extends SourceItem {
-  /** YYYY-MM-DD */
-  date: string;
-  /** e.g. "7:00 PM" */
-  time: string;
+  /** Null if the Source gives no usable start, which makes writing the show fail */
+  start: StoredStart | null;
   venue?: string;
   address?: string;
   description?: string;

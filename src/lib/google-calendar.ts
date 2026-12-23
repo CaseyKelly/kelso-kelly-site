@@ -1,4 +1,5 @@
-import { google } from 'googleapis';
+import { google, type calendar_v3 } from 'googleapis';
+import { toStoredStart, type StoredStart } from './shows/mountain-time';
 import { channelToken } from './webhook-token';
 
 // Initialize Google Calendar API with service account
@@ -21,8 +22,8 @@ function getCalendarClient() {
 export interface CalendarEvent {
   id: string;
   title: string;
-  date: string; // YYYY-MM-DD format
-  time: string; // e.g., "7:00 PM"
+  /** Null if Google gives no usable start */
+  start: StoredStart | null;
   venue?: string;
   address?: string;
   description?: string;
@@ -73,82 +74,19 @@ export function parseDescription(description?: string | null): { description?: s
   };
 }
 
-/**
- * Format time from Google Calendar event
- * Converts from UTC/GMT to Mountain Time (Colorado)
- */
-export function formatTime(dateTime?: string | null, date?: string | null): string {
-  if (!dateTime && !date) return 'TBD';
+function toCalendarEvent(event: calendar_v3.Schema$Event): CalendarEvent {
+  const { venue, address } = parseLocation(event.location);
+  const { description, ticketUrl } = parseDescription(event.description);
 
-  // If it's an all-day event, return generic time
-  if (date && !dateTime) return 'All Day';
-
-  // Google returns datetime in GMT/UTC, we need to convert to Mountain Time
-  // Mountain Time is UTC-7 (MDT) or UTC-6 (MST)
-  const dt = new Date(dateTime!);
-
-  // Convert to Mountain Time using toLocaleString
-  const mountainTime = dt.toLocaleString('en-US', {
-    timeZone: 'America/Denver',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-
-  return mountainTime;
-}
-
-/**
- * Format date as YYYY-MM-DD
- */
-export function formatDate(dateTime?: string | null, date?: string | null): string {
-  if (date) return date;
-  if (dateTime) return dateTime.split('T')[0];
-  return new Date().toISOString().split('T')[0];
-}
-
-/**
- * Fetch events from Google Calendar
- * @param maxResults Maximum number of events to fetch (default: 50)
- * @param timeMin Minimum time to fetch events from (default: now)
- */
-export async function fetchCalendarEvents(maxResults = 50, timeMin?: Date): Promise<CalendarEvent[]> {
-  if (!process.env.GOOGLE_CALENDAR_ID) {
-    throw new Error('GOOGLE_CALENDAR_ID not configured');
-  }
-
-  const calendar = getCalendarClient();
-
-  try {
-    const response = await calendar.events.list({
-      calendarId: process.env.GOOGLE_CALENDAR_ID,
-      timeMin: (timeMin || new Date()).toISOString(),
-      maxResults,
-      singleEvents: true,
-      orderBy: 'startTime',
-    });
-
-    const events = response.data.items || [];
-
-    return events.map((event) => {
-      const location = parseLocation(event.location);
-      const { description, ticketUrl } = parseDescription(event.description);
-
-      return {
-        id: event.id!,
-        title: event.summary || 'Untitled Event',
-        date: formatDate(event.start?.dateTime, event.start?.date),
-        time: formatTime(event.start?.dateTime, event.start?.date),
-        venue: location.venue,
-        address: location.address,
-        description,
-        ticketUrl,
-      };
-    });
-  } catch (error) {
-    console.error('Error fetching calendar events:', error);
-    throw new Error(`Failed to fetch calendar events: ${error}`);
-  }
+  return {
+    id: event.id!,
+    title: event.summary || 'Untitled Event',
+    start: toStoredStart(event.start),
+    venue,
+    address,
+    description,
+    ticketUrl,
+  };
 }
 
 /**
@@ -176,25 +114,7 @@ export async function fetchAllCalendarEvents(maxResults = 100): Promise<Calendar
         orderBy: 'startTime',
       });
 
-      const events = response.data.items || [];
-
-      const pageEvents = events.map((event) => {
-        const location = parseLocation(event.location);
-        const { description, ticketUrl } = parseDescription(event.description);
-
-        return {
-          id: event.id!,
-          title: event.summary || 'Untitled Event',
-          date: formatDate(event.start?.dateTime, event.start?.date),
-          time: formatTime(event.start?.dateTime, event.start?.date),
-          venue: location.venue,
-          address: location.address,
-          description,
-          ticketUrl,
-        };
-      });
-
-      allEvents.push(...pageEvents);
+      allEvents.push(...(response.data.items ?? []).map(toCalendarEvent));
 
       // Get next page token, will be undefined if this is the last page
       pageToken = response.data.nextPageToken ?? undefined;

@@ -99,8 +99,8 @@ import { Calendar } from 'lucide-react';
 
 // 2. Internal absolute imports using @ alias
 import { Button } from '@/components/ui/Button';
-import { getEvents } from '@/lib/db';
-import { formatDate } from '@/lib/utils';
+import { getPhotos } from '@/lib/db';
+import { cn } from '@/lib/utils';
 import type { Event } from '@/types';
 
 // 3. Relative imports (if needed)
@@ -119,8 +119,8 @@ import { localHelper } from './helpers';
 1. **Explicit return types for exported functions:**
 
    ```typescript
-   export async function getEvents(): Promise<DbEvent[]> { ... }
-   export function formatDate(date: string): string { ... }
+   export async function getPhotos(): Promise<DbPhoto[]> { ... }
+   export function directionsUrl(show: Show): string | null { ... }
    ```
 
 2. **Interface over type for object shapes:**
@@ -143,7 +143,7 @@ import { localHelper } from './helpers';
    let data: any = await fetch();
 
    // Good
-   const data: DbEvent[] = await getEvents();
+   const data: DbPhoto[] = await getPhotos();
    ```
 
 4. **Use optional chaining and nullish coalescing:**
@@ -181,16 +181,16 @@ import { localHelper } from './helpers';
 4. **Async Server Components:**
    ```typescript
    export default async function Page() {
-     const events = await getEvents(); // Direct async/await
-     return <div>{events.map(...)}</div>;
+     const photos = await getPhotos(); // Direct async/await
+     return <div>{photos.map(...)}</div>;
    }
    ```
 
 ### Naming Conventions
 
-- **Components:** PascalCase (`EventCard.tsx`, `Button.tsx`)
+- **Components:** PascalCase (`ShowActions.tsx`, `Button.tsx`)
 - **Files:** kebab-case for routes (`sync-calendar/route.ts`)
-- **Functions:** camelCase (`formatDate`, `getUpcomingEvents`)
+- **Functions:** camelCase (`directionsUrl`, `getUpcomingShows`)
 - **Constants:** UPPER_SNAKE_CASE (`MAX_EVENTS`, `API_URL`)
 - **Interfaces/Types:** PascalCase (`Event`, `DbPhoto`, `SyncResult`)
 - **Database types:** Prefix with `Db` (`DbEvent`, `DbPhoto`)
@@ -215,11 +215,11 @@ import { localHelper } from './helpers';
 
    ```typescript
    export default async function Page() {
-     let events: DbEvent[] = [];
+     let shows: Show[] = [];
      try {
-       events = await getEvents();
+       shows = await getUpcomingShows();
      } catch (error) {
-       console.warn('Unable to fetch events:', error);
+       console.warn('Unable to fetch shows:', error);
        // Render fallback UI
      }
      return <div>...</div>;

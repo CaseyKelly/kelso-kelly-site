@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   parseLocation,
   parseDescription,
-  formatTime,
-  formatDate,
   fetchAllCalendarEvents,
   watchCalendar,
   stopWatchingCalendar,
@@ -96,45 +94,6 @@ describe('parseDescription', () => {
   });
 });
 
-describe('formatTime', () => {
-  it('returns TBD when neither dateTime nor date is provided', () => {
-    expect(formatTime(undefined, undefined)).toBe('TBD');
-    expect(formatTime(null, null)).toBe('TBD');
-  });
-
-  it('returns "All Day" for an all-day event (date only, no dateTime)', () => {
-    expect(formatTime(undefined, '2026-08-15')).toBe('All Day');
-    expect(formatTime(null, '2026-08-15')).toBe('All Day');
-  });
-
-  it('converts a UTC dateTime to Mountain Time', () => {
-    // 2026-08-15T02:00:00Z is 2026-08-14 8:00 PM MDT (UTC-6 in August, DST)
-    const result = formatTime('2026-08-15T02:00:00Z', '2026-08-15');
-    expect(result).toBe('8:00 PM');
-  });
-
-  it('converts a winter (standard time) UTC dateTime correctly', () => {
-    // 2026-01-15T02:00:00Z is 2026-01-14 7:00 PM MST (UTC-7, no DST)
-    const result = formatTime('2026-01-15T02:00:00Z', '2026-01-15');
-    expect(result).toBe('7:00 PM');
-  });
-});
-
-describe('formatDate', () => {
-  it('prefers the plain date field when present', () => {
-    expect(formatDate('2026-08-15T02:00:00Z', '2026-08-14')).toBe('2026-08-14');
-  });
-
-  it('falls back to the date portion of dateTime when date is absent', () => {
-    expect(formatDate('2026-08-15T02:00:00Z', undefined)).toBe('2026-08-15');
-  });
-
-  it('falls back to today when neither is provided', () => {
-    const todayIso = new Date().toISOString().split('T')[0];
-    expect(formatDate(undefined, undefined)).toBe(todayIso);
-  });
-});
-
 describe('fetchAllCalendarEvents (against a mocked googleapis client)', () => {
   beforeEach(() => {
     mockEventsList.mockReset();
@@ -162,8 +121,7 @@ describe('fetchAllCalendarEvents (against a mocked googleapis client)', () => {
       {
         id: 'evt-1',
         title: 'Live at The Aggie',
-        date: '2026-08-15',
-        time: '8:00 PM',
+        start: { date: '2026-08-14', time: '8:00 PM' },
         venue: 'The Aggie Theatre',
         address: 'The Aggie Theatre, 204 S College Ave, Fort Collins, CO',
         description: 'Tickets: https://eventbrite.com/e/1',
@@ -178,6 +136,11 @@ describe('fetchAllCalendarEvents (against a mocked googleapis client)', () => {
     });
     const [event] = await fetchAllCalendarEvents();
     expect(event.title).toBe('Untitled Event');
+  });
+
+  it('still lists an event with no start, so it is not taken for a removed one', async () => {
+    mockEventsList.mockResolvedValue({ data: { items: [{ id: 'evt-1', summary: 'Someday' }] } });
+    expect(await fetchAllCalendarEvents()).toMatchObject([{ id: 'evt-1', title: 'Someday', start: null }]);
   });
 
   it('follows nextPageToken across multiple pages and combines the results', async () => {

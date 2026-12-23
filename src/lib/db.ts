@@ -1,5 +1,4 @@
 import { neon, neonConfig } from '@neondatabase/serverless';
-import { mountainDateKey } from './event-links';
 
 // Test-only: redirect neon()'s HTTP driver at a local bridge in front of a
 // real Postgres instance (see scripts/neon-http-bridge.js). Never set outside
@@ -37,7 +36,8 @@ export interface DbEvent {
   id: number;
   google_event_id: string;
   title: string;
-  date: string;
+  /** Read through src/lib/shows, which knows the time zone */
+  date: string | Date;
   time: string;
   venue: string | null;
   address: string | null;
@@ -88,41 +88,6 @@ export interface DbSyncLog {
 }
 
 // Helper functions for common queries
-
-export async function getEvents() {
-  const result = await sql`
-    SELECT * FROM events 
-    ORDER BY date ASC
-  `;
-  return result as DbEvent[];
-}
-
-// getUpcomingEvents and getPastEvents split on the Mountain Time date, not the
-// database's CURRENT_DATE. The database clock is on UTC, where the date rolls
-// over at 5 PM MST / 6 PM MDT, before an evening show has started.
-
-export async function getUpcomingEvents(): Promise<DbEvent[]> {
-  const result = await sql`
-    SELECT * FROM events 
-    WHERE date >= ${mountainDateKey()}::date
-    ORDER BY date ASC
-  `;
-  return result as DbEvent[];
-}
-
-export async function getPastEvents(): Promise<DbEvent[]> {
-  const result = await sql`
-    SELECT * FROM events 
-    WHERE date < ${mountainDateKey()}::date
-    ORDER BY date DESC
-  `;
-  return result as DbEvent[];
-}
-
-export async function getEventById(id: number): Promise<DbEvent | null> {
-  const result = await sql`SELECT * FROM events WHERE id = ${id}`;
-  return (result[0] as DbEvent | undefined) ?? null;
-}
 
 export async function getPhotos(category?: DbPhoto['category']) {
   if (category) {

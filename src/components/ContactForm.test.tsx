@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderToString } from 'react-dom/server';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { detectBot } from '@/lib/contact-spam';
 import { ContactForm } from './ContactForm';
 
@@ -35,7 +35,9 @@ describe('ContactForm', () => {
     mockFetch.mockResolvedValue(Response.json({ success: true }));
     fillAndSubmit();
 
-    expect(await screen.findByRole('heading', { name: 'Message sent' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name: 'Message sent' });
+    // Focus moves in an effect, which can run after the heading appears
+    await waitFor(() => expect(heading).toHaveFocus());
     const [url, init] = mockFetch.mock.calls[0];
     const body = JSON.parse(init.body);
     expect(url).toBe('/api/contact');

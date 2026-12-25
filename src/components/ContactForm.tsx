@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CheckCircle, ChevronDown, Send } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { siteConfig } from '@/data/site-config';
+import { track } from '@/lib/analytics';
 import { CONTACT_MAX_LENGTHS } from '@/lib/contact-limits';
 import { CONTACT_ELAPSED_FIELD, CONTACT_HONEYPOT_FIELD, MIN_SUBMIT_ELAPSED_MS } from '@/lib/contact-spam';
 import { cn } from '@/lib/utils';
@@ -60,6 +61,10 @@ export function ContactForm({ defaultMessage }: { defaultMessage?: string }): Re
       const result: { success?: boolean } = await response.json().catch(() => ({}));
       if (response.ok && result.success) {
         setStatus('sent');
+        track('booking_request_sent', {
+          event_type: String(fields.eventType || 'Not given'),
+          song_request: defaultMessage !== undefined,
+        });
         return;
       }
       if (response.status === 429) {

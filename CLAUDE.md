@@ -203,6 +203,7 @@ CONTACT_EMAIL                     # Who gets contact form messages: Casey, who f
 ALERT_EMAIL                       # Recipient for alert emails (failing syncs, held removals, channel problems); without it none are sent. Only production sends them
 SENTRY_DSN                        # Sentry DSN, server/edge runtimes (org: caseykelly, project: sentry-casey-kelly)
 NEXT_PUBLIC_SENTRY_DSN            # Same Sentry DSN, exposed to the browser bundle
+NEXT_PUBLIC_POSTHOG_KEY           # Optional: PostHog project API key. Set only in Vercel's Production environment (see Analytics)
 SITE_URL                          # Optional: public base URL Google sends webhook notifications to (defaults to https://kelso-kelly-site.vercel.app)
 ```
 
@@ -265,6 +266,15 @@ Configured in `vercel.json`:
 - **Every 4 hours**: Sync videos (`/api/sync-videos`)
 
 Webhooks provide real-time updates; cron jobs serve as a fallback mechanism.
+
+### Analytics
+
+`src/lib/analytics.ts` sends product analytics to PostHog, and is the only file that imports `posthog-js`. Page views, clicks and session recordings are automatic. Anything else goes through `track()`, with its properties listed in `AnalyticsEvents`; today that's only `booking_request_sent`.
+
+- It is off unless `NEXT_PUBLIC_POSTHOG_KEY` is set. Set it only for Vercel's Production environment, so local, preview and CI traffic stays out of the data. The key is built into the client, so a change needs a redeploy.
+- The PostHog project is shared with FantasyPhish, because the free plan allows one project. Filter on `$host` to see one site.
+- Never send what a visitor types into the contact form. Recordings mask every form field; put `ph-mask` on any other element that shows personal details.
+- Nothing loads for visitors with Do Not Track on.
 
 ## Code Style
 
@@ -331,6 +341,7 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 - `src/lib/videos/` - Videos for the pages, the YouTube link reader, and the layout of the Videos sheet
 - `src/components/ui/Reveal.tsx` - Scroll-in reveal; only hides content that starts below the fold, after hydration, and skips reduced motion
 - `src/lib/route-access.ts` - `denyUnlessAuthorized()`: the bearer-secret check for the sync, cron, webhook admin and revalidate routes
+- `src/lib/analytics.ts` - `track()`: product analytics (PostHog)
 - `src/lib/report-error.ts` - `reportError()`: sends a caught error to Sentry with an `area` tag
 - `src/lib/github-actions.ts` - Triggers the YouTube sync GitHub Actions workflow via `workflow_dispatch`
 - `src/instrumentation.ts` / `src/instrumentation-client.ts` / `sentry.server.config.ts` / `sentry.edge.config.ts` - Sentry error monitoring init for server, edge, and browser runtimes

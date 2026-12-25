@@ -2,14 +2,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { track } from '@/lib/analytics';
 import { detectBot } from '@/lib/contact-spam';
 import { ContactForm } from './ContactForm';
+
+vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
 
 const mockFetch = vi.fn();
 let now = 1_000_000;
 
 beforeEach(() => {
   mockFetch.mockReset();
+  vi.mocked(track).mockReset();
   vi.stubGlobal('fetch', mockFetch);
   vi.spyOn(performance, 'now').mockImplementation(() => now);
 });
@@ -51,6 +55,10 @@ describe('ContactForm', () => {
       formElapsedMs: 20_000,
     });
     expect(detectBot(body)).toBeNull();
+    // Nothing the visitor typed goes to analytics
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ['booking_request_sent', { event_type: 'Wedding', song_request: false }],
+    ]);
   });
 
   it('keeps what was typed and offers another way to reach Kelso when sending fails', async () => {
@@ -61,6 +69,7 @@ describe('ContactForm', () => {
     expect(screen.getByRole('link', { name: 'Facebook' })).toBeInTheDocument();
     expect(screen.getByLabelText(/message/i)).toHaveValue('Are you free?');
     expect(screen.getByRole('button', { name: 'Send Message' })).toBeEnabled();
+    expect(track).not.toHaveBeenCalled();
   });
 
   it('holds a very fast submission until the bot check will accept it', async () => {

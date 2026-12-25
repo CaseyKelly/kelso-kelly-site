@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Playfair_Display, DM_Sans } from 'next/font/google';
 import './globals.css';
 import { siteConfig } from '@/data/site-config';
-import { Analytics } from '@vercel/analytics/next';
+import { Analytics } from '@/components/Analytics';
 
 const playfair = Playfair_Display({
   subsets: ['latin'],

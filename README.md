@@ -111,7 +111,7 @@ The YouTube Data API won't accept service-account credentials for uploads, and l
 
 ### 🔍 SEO and observability
 
-The site ships with JSON-LD structured data, a generated sitemap and `robots.txt`, and Open Graph/Twitter cards so it ranks for local searches like _"live musician Fort Collins"_. Sentry covers the server, edge, and browser runtimes, plus a global error boundary, and Vercel Analytics tracks traffic.
+The site ships with JSON-LD structured data, a generated sitemap and `robots.txt`, and Open Graph/Twitter cards so it ranks for local searches like _"live musician Fort Collins"_. Sentry covers the server, edge, and browser runtimes, plus a global error boundary, and PostHog tracks visits, booking requests and session recordings.
 
 ## Testing
 

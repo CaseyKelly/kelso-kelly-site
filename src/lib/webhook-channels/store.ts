@@ -43,14 +43,11 @@ export async function findChannel(channelId: string, resourceId: string): Promis
 }
 
 export async function insertChannel(channel: Channel): Promise<void> {
-  // folder_id is still written for Drive channels so a rollback to code that
-  // reads it keeps working; drop it once that window has passed.
-  const folderId = channel.kind === 'drive' ? channel.resourceKey : null;
   await sql`
     INSERT INTO webhook_channels
-      (channel_id, resource_type, resource_id, resource_key, webhook_url, folder_id, expiration, last_renewed_at, renewal_failures)
+      (channel_id, resource_type, resource_id, resource_key, webhook_url, expiration, last_renewed_at, renewal_failures)
     VALUES
-      (${channel.channelId}, ${channel.kind}, ${channel.resourceId}, ${channel.resourceKey}, ${channel.endpoint}, ${folderId}, ${channel.expiration}, NOW(), 0)
+      (${channel.channelId}, ${channel.kind}, ${channel.resourceId}, ${channel.resourceKey}, ${channel.endpoint}, ${channel.expiration}, NOW(), 0)
   `;
 }
 

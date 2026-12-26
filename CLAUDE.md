@@ -204,7 +204,7 @@ ALERT_EMAIL                       # Recipient for alert emails (failing syncs, h
 SENTRY_DSN                        # Sentry DSN, server/edge runtimes (org: caseykelly, project: sentry-casey-kelly)
 NEXT_PUBLIC_SENTRY_DSN            # Same Sentry DSN, exposed to the browser bundle
 NEXT_PUBLIC_POSTHOG_KEY           # Optional: PostHog project API key. Set only in Vercel's Production environment (see Analytics)
-SITE_URL                          # Optional: public base URL Google sends webhook notifications to (defaults to https://kelso-kelly-site.vercel.app)
+SITE_URL                          # Optional: base URL of this deployment, for webhook notifications, alert emails and the YouTube upload script (defaults to https://kelso-kelly-site.vercel.app)
 ```
 
 Required as a Vercel env var only (build-time, not needed for `npm run dev`):
@@ -329,6 +329,8 @@ Branch naming: `feature/`, `fix/`, `refactor/`, `docs/`
 
 - `src/lib/db.ts` - Database connection, types, page queries, and rate-limit queries
 - `src/lib/content-sync/` - Content sync for shows, photos and videos: run rules, sync SQL, Google adapters
+- `src/lib/deployment-config.ts` - Settings read from env vars: `siteUrl()` and which Drive folder has which role. The YouTube upload script loads it in plain Node, so it can't import anything. The public address, `https://www.kelsokellymusic.com`, is `siteConfig.url` in `src/data/site-config.ts`
+- `src/lib/google-auth.ts` - `googleAuth(scopes)`: service account auth for every Google API the app calls
 - `src/lib/google-calendar.ts` - Google Calendar API integration
 - `src/data/known-venues.ts` - Known venues and how show titles name them; add new regular venues here
 - `src/lib/known-venues.ts` - `findKnownVenue()`: finds the Known venue in a show title

@@ -7,6 +7,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { ShowActions } from '@/components/ShowActions';
 import { ShowMoreList } from '@/components/ShowMoreList';
 import { Reveal } from '@/components/ui/Reveal';
+import { siteConfig } from '@/data/site-config';
 import { getPastShows, getUpcomingShows, type Show } from '@/lib/shows';
 
 export const revalidate = 3600;
@@ -108,7 +109,7 @@ export default async function SchedulePage() {
               performer: {
                 '@type': 'MusicGroup',
                 name: 'Kelso Kelly',
-                url: 'https://www.kelsokellymusic.com',
+                url: siteConfig.url,
               },
               location: show.venue
                 ? {
@@ -124,7 +125,7 @@ export default async function SchedulePage() {
                       addressCountry: 'US',
                     },
                   },
-              url: show.ticketUrl || 'https://www.kelsokellymusic.com/schedule',
+              url: show.ticketUrl || `${siteConfig.url}/schedule`,
               ...(show.description && { description: show.description }),
             },
           })),

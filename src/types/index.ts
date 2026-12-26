@@ -17,6 +17,8 @@ export interface Song {
 }
 
 export interface SiteConfig {
+  /** The address visitors see, with no trailing slash */
+  url: string;
   name: string;
   tagline: string;
   description: string;

@@ -1,14 +1,5 @@
+import { driveFolders, siteUrl, type Env } from '@/lib/deployment-config';
 import type { WatchTarget } from './types';
-
-/** Production host, used when SITE_URL is not set */
-export const DEFAULT_SITE_URL = 'https://kelso-kelly-site.vercel.app';
-
-type Env = Record<string, string | undefined>;
-
-/** The site's public base URL, with no trailing slash */
-export function siteUrl(env: Env = process.env): string {
-  return (env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
-}
 
 /**
  * The Watch targets configured for this deployment. A target is configured
@@ -16,6 +7,7 @@ export function siteUrl(env: Env = process.env): string {
  */
 export function watchTargets(env: Env = process.env): WatchTarget[] {
   const base = siteUrl(env);
+  const folders = driveFolders(env);
   const targets: WatchTarget[] = [];
 
   if (env.GOOGLE_CALENDAR_ID) {
@@ -27,20 +19,20 @@ export function watchTargets(env: Env = process.env): WatchTarget[] {
     });
   }
 
-  if (env.GOOGLE_DRIVE_PHOTOS_FOLDER_ID) {
+  if (folders.photos) {
     targets.push({
       name: 'photos',
       kind: 'drive',
-      resourceKey: env.GOOGLE_DRIVE_PHOTOS_FOLDER_ID,
+      resourceKey: folders.photos,
       endpoint: `${base}/api/webhook-drive`,
     });
   }
 
-  if (env.GOOGLE_DRIVE_VIDEOS_FOLDER_ID) {
+  if (folders.videos) {
     targets.push({
       name: 'videos',
       kind: 'drive',
-      resourceKey: env.GOOGLE_DRIVE_VIDEOS_FOLDER_ID,
+      resourceKey: folders.videos,
       endpoint: `${base}/api/webhook-drive-videos`,
     });
   }

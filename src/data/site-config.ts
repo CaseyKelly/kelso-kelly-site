@@ -2,6 +2,7 @@ import { SiteConfig } from '@/types';
 
 // No email address here on purpose: everything goes through the contact form, so scrapers can't collect one.
 export const siteConfig: SiteConfig = {
+  url: 'https://www.kelsokellymusic.com',
   name: 'Kelso Kelly',
   tagline: 'Northern Colorado Musician',
   description:

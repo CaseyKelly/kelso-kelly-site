@@ -1,21 +1,11 @@
 import { google, type calendar_v3 } from 'googleapis';
+import { googleAuth } from './google-auth';
 import { googleInstant, toStoredStart, type StoredStart } from './shows/mountain-time';
 import { channelToken } from './webhook-token';
 
 // Initialize Google Calendar API with service account
 function getCalendarClient() {
-  if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
-    throw new Error('Google service account credentials not configured');
-  }
-
-  const auth = new google.auth.GoogleAuth({
-    credentials: {
-      client_email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-      private_key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-    },
-    scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
-  });
-
+  const auth = googleAuth(['https://www.googleapis.com/auth/calendar.readonly']);
   return google.calendar({ version: 'v3', auth });
 }
 

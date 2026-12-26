@@ -39,10 +39,10 @@ export default async function HomePage() {
     '@context': 'https://schema.org',
     '@type': 'MusicGroup',
     name: 'Kelso Kelly',
-    url: 'https://www.kelsokellymusic.com',
+    url: siteConfig.url,
     description: siteConfig.description,
     genre: siteConfig.genres,
-    image: 'https://www.kelsokellymusic.com/images/kelso-performing-in-trees-optimized.webp',
+    image: `${siteConfig.url}/images/kelso-performing-in-trees-optimized.webp`,
     sameAs: [siteConfig.socialLinks.facebook],
     location: {
       '@type': 'Place',

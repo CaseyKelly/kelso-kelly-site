@@ -25,11 +25,12 @@
  *   CRON_SECRET - same value as the Vercel env var; when set, the site's
  *     /api/sync-videos is called after any new sheet row so the video shows on
  *     the site right away instead of waiting for the 4-hourly Vercel cron
- *   SITE_URL - base URL for that call (default: https://www.kelsokellymusic.com)
+ *   SITE_URL - base URL for that call (default: the site's own default, in src/lib/deployment-config.ts)
  */
 
 const { google } = require('googleapis');
 const { neon } = require('@neondatabase/serverless');
+const { driveFolders, siteUrl } = require('../src/lib/deployment-config.ts');
 const { ALL_ROWS_RANGE, checkHeadings, COLUMN, VIDEOS_TAB } = require('../src/lib/videos/sheet-layout.ts');
 const { youtubeVideoId } = require('../src/lib/videos/youtube.ts');
 
@@ -192,8 +193,6 @@ async function uploadNewVideos({ drive, youtube, sheets, sql, folderId, spreadsh
   return { uploadedCount, finishedCount };
 }
 
-const DEFAULT_SITE_URL = 'https://www.kelsokellymusic.com';
-
 // Asks the site to re-read the Videos sheet so new uploads appear immediately.
 // Returns false (after logging why) if the site sync could not be triggered.
 async function triggerSiteVideoSync() {
@@ -204,8 +203,7 @@ async function triggerSiteVideoSync() {
     return true;
   }
 
-  const siteUrl = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
-  const syncUrl = `${siteUrl}/api/sync-videos`;
+  const syncUrl = `${siteUrl()}/api/sync-videos`;
   console.log(`Triggering site video sync at ${syncUrl}...`);
   try {
     const response = await fetch(syncUrl, {
@@ -254,7 +252,7 @@ async function main() {
     youtube,
     sheets,
     sql,
-    folderId: process.env.GOOGLE_DRIVE_VIDEOS_FOLDER_ID,
+    folderId: driveFolders().videos,
     spreadsheetId: process.env.GOOGLE_VIDEOS_SHEET_ID,
     privacyStatus: process.env.YOUTUBE_PRIVACY_STATUS || 'unlisted',
   });

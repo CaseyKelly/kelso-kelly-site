@@ -1,12 +1,12 @@
 import { fetchAllCalendarEvents } from '@/lib/google-calendar';
+import { driveFolders } from '@/lib/deployment-config';
 import { cleanFilenameForTitle, listImageFilesInFolder } from '@/lib/google-drive';
 import { fetchVideoRows } from '@/lib/google-sheets';
 import { findKnownVenue } from '@/lib/known-venues';
 import { videosFromRows } from '@/lib/videos/sheet';
 import type { ShowItem, Sources } from './types';
 
-function requireEnv(name: string): string {
-  const value = process.env[name];
+function required(value: string | undefined, name: string): string {
   if (!value) throw new Error(`${name} not configured`);
   return value;
 }
@@ -28,7 +28,7 @@ export const googleSources: Sources = {
   },
   photos: {
     async list() {
-      const files = await listImageFilesInFolder(requireEnv('GOOGLE_DRIVE_PHOTOS_FOLDER_ID'));
+      const files = await listImageFilesInFolder(required(driveFolders().photos, 'GOOGLE_DRIVE_PHOTOS_FOLDER_ID'));
       return files.map((file, orderIndex) => ({
         key: file.id,
         filename: file.name,
@@ -40,7 +40,7 @@ export const googleSources: Sources = {
   },
   videos: {
     async list() {
-      const rows = await fetchVideoRows(requireEnv('GOOGLE_VIDEOS_SHEET_ID'));
+      const rows = await fetchVideoRows(required(process.env.GOOGLE_VIDEOS_SHEET_ID, 'GOOGLE_VIDEOS_SHEET_ID'));
       return videosFromRows(rows).map(({ link, row, ...video }) => ({ key: link, orderIndex: row, ...video }));
     },
   },

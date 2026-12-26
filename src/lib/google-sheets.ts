@@ -1,20 +1,10 @@
 import { google } from 'googleapis';
+import { googleAuth } from './google-auth';
 import { ALL_ROWS_RANGE } from './videos/sheet-layout';
 
 // Initialize Google Sheets API with service account
 function getSheetsClient() {
-  if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
-    throw new Error('Google service account credentials not configured');
-  }
-
-  const auth = new google.auth.GoogleAuth({
-    credentials: {
-      client_email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-      private_key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-    },
-    scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
-  });
-
+  const auth = googleAuth(['https://www.googleapis.com/auth/spreadsheets.readonly']);
   return google.sheets({ version: 'v4', auth });
 }
 

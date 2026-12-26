@@ -1,7 +1,8 @@
 import { MetadataRoute } from 'next';
+import { siteConfig } from '@/data/site-config';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://www.kelsokellymusic.com';
+  const baseUrl = siteConfig.url;
   const now = new Date();
 
   return [

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { siteUrl, watchTargets, DEFAULT_SITE_URL } from './targets';
+import { watchTargets } from './targets';
 
 describe('watchTargets', () => {
   it('builds one target per configured Google resource, each with its own endpoint', () => {
@@ -34,11 +34,5 @@ describe('watchTargets', () => {
 
   it('leaves out targets whose resource ID is not configured', () => {
     expect(watchTargets({ GOOGLE_DRIVE_PHOTOS_FOLDER_ID: 'photos-folder' }).map((t) => t.name)).toEqual(['photos']);
-  });
-});
-
-describe('siteUrl', () => {
-  it('falls back to the production host when SITE_URL is unset', () => {
-    expect(siteUrl({})).toBe(DEFAULT_SITE_URL);
   });
 });

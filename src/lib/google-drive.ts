@@ -1,24 +1,15 @@
 import { google } from 'googleapis';
 import { Readable } from 'stream';
+import { googleAuth } from './google-auth';
 import { channelToken } from './webhook-token';
 
 // Initialize Google Drive API with service account
 function getDriveClient() {
-  if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
-    throw new Error('Google service account credentials not configured');
-  }
-
   console.log('Initializing Google Drive client...');
   console.log('Service account email:', process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL);
 
   try {
-    const auth = new google.auth.GoogleAuth({
-      credentials: {
-        client_email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-        private_key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-      },
-      scopes: ['https://www.googleapis.com/auth/drive.readonly'],
-    });
+    const auth = googleAuth(['https://www.googleapis.com/auth/drive.readonly']);
 
     const drive = google.drive({
       version: 'v3',

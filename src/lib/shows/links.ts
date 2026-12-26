@@ -1,9 +1,8 @@
 /** "Add to calendar" and "get directions" links for a show */
 
+import { siteConfig } from '@/data/site-config';
 import { nextDate } from './mountain-time';
 import type { Show } from './show';
-
-const SITE_URL = 'https://www.kelsokellymusic.com';
 
 /** Where to send someone for directions: the street address, else the venue name. */
 function showLocation(show: Pick<Show, 'venue' | 'address'>): string | null {
@@ -33,7 +32,7 @@ function calendarDates(show: Show): { start: string; end: string } {
 }
 
 function calendarDetails(show: Show): string {
-  return [show.description, show.ticketUrl && `Tickets: ${show.ticketUrl}`, `${SITE_URL}/schedule`]
+  return [show.description, show.ticketUrl && `Tickets: ${show.ticketUrl}`, `${siteConfig.url}/schedule`]
     .filter(Boolean)
     .join('\n\n');
 }
@@ -97,7 +96,7 @@ export function buildIcs(show: Show): string {
     `SUMMARY:${escapeIcsText(show.title)}`,
     ...(location ? [`LOCATION:${escapeIcsText(location)}`] : []),
     `DESCRIPTION:${escapeIcsText(calendarDetails(show))}`,
-    `URL:${show.ticketUrl ?? `${SITE_URL}/schedule`}`,
+    `URL:${show.ticketUrl ?? `${siteConfig.url}/schedule`}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ];

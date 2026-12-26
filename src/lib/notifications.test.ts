@@ -39,6 +39,12 @@ describe('sendWebhookAlert', () => {
     );
   });
 
+  it('links to this deployment', async () => {
+    vi.stubEnv('SITE_URL', 'https://example.test/');
+    await sendWebhookAlert({ type: 'sync_failed', message: 'What happened' });
+    expect(send.mock.calls[0][0].text).toMatch(/\nhttps:\/\/example\.test$/);
+  });
+
   it.each([
     ['returns an error', () => send.mockResolvedValue({ data: null, error: { name: 'rate_limit', message: 'Slow' } })],
     ['throws', () => send.mockRejectedValue(new Error('Network down'))],

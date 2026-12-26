@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { siteUrl } from '@/lib/deployment-config';
 import { reportError } from '@/lib/report-error';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -49,7 +50,7 @@ ${alert.details ? `Details:\n${JSON.stringify(alert.details, null, 2)}` : ''}
 
 ---
 Kelso Kelly Music Website
-https://kelso-kelly-site.vercel.app
+${siteUrl()}
     `.trim();
 
     // Resend returns API errors rather than throwing them
